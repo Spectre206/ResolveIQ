@@ -1,0 +1,73 @@
+<!-- Agent Approval & Override Card -->
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 mb-5">
+  <div class="flex items-center justify-between mb-3">
+    <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide">Agent Review &amp; Approval</h2>
+    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold {% if ticket.status == 'Approved' %}bg-emerald-100 text-emerald-800{% elif ticket.status == 'Overridden' %}bg-purple-100 text-purple-800{% elif ticket.status == 'Needs Clarification' %}bg-amber-100 text-amber-800{% elif ticket.status == 'Resolved' %}bg-slate-200 text-slate-800{% else %}bg-sky-100 text-sky-800{% endif %}">
+      {{ ticket.status }}
+    </span>
+  </div>
+
+  <!-- Quick Action Buttons -->
+  <div class="grid grid-cols-2 gap-2 mb-4">
+    <form hx-post="{% url 'review_ticket' ticket.pk %}" hx-target="#review-activity-container" hx-swap="innerHTML">
+      {% csrf_token %}
+      <input type="hidden" name="decision" value="approve" />
+      <button type="submit" class="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer">
+        Approve Recommendation
+      </button>
+    </form>
+    <form hx-post="{% url 'review_ticket' ticket.pk %}" hx-target="#review-activity-container" hx-swap="innerHTML">
+      {% csrf_token %}
+      <input type="hidden" name="decision" value="clarify" />
+      <button type="submit" class="w-full py-2 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition cursor-pointer">
+        Request Follow-Up Info
+      </button>
+    </form>
+  </div>
+
+  <!-- Override Priority / Team Form -->
+  <form hx-post="{% url 'review_ticket' ticket.pk %}" hx-target="#review-activity-container" hx-swap="innerHTML"
+        class="pt-3 border-t border-slate-100 space-y-2.5">
+    {% csrf_token %}
+    <input type="hidden" name="decision" value="override" />
+    <div class="text-xs font-semibold text-slate-700">Override Priority or Routing Team</div>
+    <div class="grid grid-cols-2 gap-2">
+      <select name="priority" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white">
+        {% for p in priorities %}
+          <option value="{{ p }}" {% if analysis and analysis.computed_priority == p %}selected{% endif %}>{{ p }}</option>
+        {% endfor %}
+      </select>
+      <select name="assigned_team" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white">
+        {% for tm in teams %}
+          <option value="{{ tm }}" {% if analysis and analysis.assigned_team == tm %}selected{% endif %}>{{ tm }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <input name="reason" type="text" required placeholder="Reason for override (recorded in activity history)"
+           class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+    <button type="submit" class="w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition cursor-pointer">
+      Save Agent Override
+    </button>
+  </form>
+</div>
+
+<!-- Activity History Card -->
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+  <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide mb-3">Ticket Activity History</h2>
+  <div class="space-y-3">
+    {% for act in activities %}
+    <div class="relative pl-4 border-l-2 {% if act.action == 'APPROVED' %}border-emerald-500{% elif act.action == 'OVERRIDDEN' %}border-purple-500{% elif act.action == 'CLARIFICATION_REQUESTED' %}border-amber-500{% else %}border-indigo-400{% endif %}">
+      <div class="flex items-center justify-between text-xs">
+        <span class="font-bold text-slate-800">{{ act.get_action_display }}</span>
+        <span class="text-[11px] text-slate-400">{{ act.created_at|date:"M d, H:i" }}</span>
+      </div>
+      <div class="text-[11px] text-slate-500">By {{ act.actor }}</div>
+      {% if act.reason %}
+        <p class="text-xs text-slate-700 mt-1">{{ act.reason }}</p>
+      {% endif %}
+    </div>
+    {% empty %}
+      <p class="text-xs text-slate-500">No activity recorded yet.</p>
+    {% endfor %}
+  </div>
+</div>

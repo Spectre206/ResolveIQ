@@ -1,9 +1,11 @@
 from django.core.management import call_command
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from triage.models import ActivityEntry, RelatedTicket, ServiceCatalog, Ticket, TicketAnalysis
 from triage.services.routing_rules import evaluate_routing_and_sla
+from triage.services.triage_pipeline import process_new_ticket
 
 
 class RoutingRulesTests(TestCase):
@@ -57,3 +59,54 @@ class SeedDataTests(TestCase):
         t = Ticket.objects.create(title="Printer offline", description="Floor 2 printer unreachable")
         self.assertTrue(t.ticket_code.startswith("INC-"))
         self.assertLessEqual(t.created_at, timezone.now())
+
+
+class EndToEndPipelineAndViewsTests(TestCase):
+    def setUp(self):
+        call_command("seed_data")
+
+    def test_vague_ticket_triggers_clarification(self):
+        t = process_new_ticket("Slow today", "Things are slow please fix it.")
+        self.assertEqual(t.status, "Needs Clarification")
+        self.assertTrue(t.analysis.needs_clarification)
+        self.assertTrue(len(t.analysis.followup_questions) > 0)
+
+    def test_payment_outage_correlates_open_and_past_fix(self):
+        t = process_new_ticket(
+            "Checkout 504 timeout on card payment",
+            "Multiple customers get 504 Gateway Timeout on Payment Gateway checkout.",
+        )
+        self.assertEqual(t.analysis.computed_priority, "P1")
+        self.assertTrue(t.related_links.filter(relation_type="related_open").exists())
+        self.assertTrue(t.related_links.filter(relation_type="past_fix").exists())
+
+    def test_all_pages_render_200(self):
+        t = Ticket.objects.filter(is_historical=False).first()
+        for url in [
+            reverse("dashboard"),
+            reverse("ticket_workspace", args=[t.pk]),
+            reverse("grouped_outages"),
+            reverse("routing_rules"),
+            reverse("health_check"),
+        ]:
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200, f"Failed on {url}")
+
+    def test_htmx_filter_and_agent_override(self):
+        # HTMX filter
+        resp = self.client.get(reverse("dashboard") + "?priority=P1", HTTP_HX_REQUEST="true")
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "INC-1001")
+
+        # Agent override via HTMX
+        t = Ticket.objects.get(ticket_code="INC-1001")
+        resp = self.client.post(
+            reverse("review_ticket", args=[t.pk]),
+            {"decision": "override", "priority": "P2", "assigned_team": "Payments Engineering", "reason": "Mitigated via failover"},
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(resp.status_code, 200)
+        t.refresh_from_db()
+        self.assertEqual(t.status, "Overridden")
+        self.assertEqual(t.analysis.computed_priority, "P2")
+        self.assertTrue(t.activities.filter(action="OVERRIDDEN").exists())

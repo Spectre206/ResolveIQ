@@ -1,0 +1,44 @@
+{% extends "triage/base.html" %}
+{% block title %}Grouped Outages — ResolveIQ{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-slate-900">Grouped Outages &amp; Duplicate Clusters</h1>
+  <p class="text-sm text-slate-500 mt-0.5">Semantically related open tickets are automatically grouped so support engineers can spot active outages and avoid duplicate work.</p>
+</div>
+
+{% if clusters %}
+<div class="space-y-5">
+  {% for c in clusters %}
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-rose-100 text-rose-800">{{ c.highest_priority }}</span>
+        <div>
+          <h2 class="text-base font-bold text-slate-900">{{ c.service }} — Active Issue Cluster</h2>
+          <p class="text-xs text-slate-500">{{ c.count }} linked open tickets &middot; {{ c.avg_similarity }}% average semantic similarity</p>
+        </div>
+      </div>
+      <span class="text-xs font-semibold px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 w-fit">Potential Shared Outage</span>
+    </div>
+    <div class="divide-y divide-slate-100">
+      {% for t in c.tickets %}
+      <a href="{% url 'ticket_workspace' t.pk %}" class="flex items-center justify-between p-4 hover:bg-indigo-50/40 transition">
+        <div>
+          <span class="text-xs font-mono font-bold text-indigo-700">{{ t.ticket_code }}</span>
+          <span class="text-sm font-semibold text-slate-900 ml-2">{{ t.title }}</span>
+          <div class="text-xs text-slate-500 mt-0.5">Reporter: {{ t.reporter }} &middot; Status: {{ t.status }}</div>
+        </div>
+        <span class="text-xs font-medium text-indigo-600 shrink-0">Inspect &rarr;</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+  No multi-ticket outage clusters are currently active. Submit a related ticket from the Dashboard to see automatic grouping.
+</div>
+{% endif %}
+{% endblock %}
