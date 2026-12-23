@@ -147,10 +147,15 @@ def analyze_ticket_with_ai(title: str, description: str, service_names: list[str
             model=getattr(settings, "GEMINI_MODEL", "gemini-helium"),
             system_instruction=system_prompt,
             input=user_input,
-            response_format={"type": "json_schema", "schema": ANALYSIS_SCHEMA},
+            response_format=ANALYSIS_SCHEMA,
             store=False,
         )
-        raw_text = (interaction.output_text or "").strip()
+        raw_text = (getattr(interaction, "output_text", None) or "").strip()
+        if not raw_text and getattr(interaction, "outputs", None):
+            for out in reversed(interaction.outputs):
+                if getattr(out, "text", None):
+                    raw_text = out.text.strip()
+                    break
         # Strip accidental markdown fences if present
         if raw_text.startswith("```"):
             raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.S)

@@ -1,5 +1,5 @@
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -61,6 +61,7 @@ class SeedDataTests(TestCase):
         self.assertLessEqual(t.created_at, timezone.now())
 
 
+@override_settings(GEMINI_API_KEY="")
 class EndToEndPipelineAndViewsTests(TestCase):
     def setUp(self):
         call_command("seed_data")
