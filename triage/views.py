@@ -123,6 +123,23 @@ def _filtered_tickets(request):
     return qs
 
 
+def _sidebar_context(clusters=None):
+    all_open = Ticket.objects.filter(is_historical=False).select_related("analysis")
+    if clusters is None:
+        clusters = _count_outage_clusters()
+    open_qs = all_open.exclude(status="Resolved")
+    return {
+        "open_count": open_qs.count(),
+        "p1_count": open_qs.filter(analysis__computed_priority="P1").count(),
+        "needs_info_count": open_qs.filter(status="Needs Clarification").count(),
+        "pending_review": open_qs.filter(status__in=["Pending Review", "Needs Clarification"]).count(),
+        "cluster_count": len(clusters),
+        "ai_live": bool(getattr(settings, "GEMINI_API_KEY", "")),
+        "ai_model": getattr(settings, "GEMINI_MODEL", "gemini-helium"),
+        "demo_scenarios": DEMO_SCENARIOS,
+    }
+
+
 def health_check(request):
     return HttpResponse("ResolveIQ OK")
 
@@ -132,25 +149,24 @@ def dashboard(request):
     if request.headers.get("HX-Request"):
         return render(request, "triage/partials/ticket_rows.html", {"tickets": tickets})
 
-    all_open = Ticket.objects.filter(is_historical=False).select_related("analysis")
     clusters = _count_outage_clusters()
-    kpis = {
-        "open_count": all_open.exclude(status="Resolved").count(),
-        "p1_count": all_open.exclude(status="Resolved").filter(analysis__computed_priority="P1").count(),
-        "pending_review": all_open.filter(status__in=["Pending Review", "Needs Clarification"]).count(),
-        "cluster_count": len(clusters),
-    }
+    sidebar = _sidebar_context(clusters=clusters)
     return render(
         request,
         "triage/dashboard.html",
         {
             "tickets": tickets,
-            "kpis": kpis,
+            "kpis": sidebar,
+            "sidebar": sidebar,
             "services": ServiceCatalog.objects.all(),
             "demo_scenarios": DEMO_SCENARIOS,
-            "ai_live": bool(getattr(settings, "GEMINI_API_KEY", "")),
-            "ai_model": getattr(settings, "GEMINI_MODEL", "gemini-helium"),
+            "ai_live": sidebar["ai_live"],
+            "ai_model": sidebar["ai_model"],
             "active_nav": "dashboard",
+            "active_priority": request.GET.get("priority", "").strip(),
+            "active_status": request.GET.get("status", "").strip(),
+            "active_service": request.GET.get("service", "").strip(),
+            "active_q": request.GET.get("q", "").strip(),
         },
     )
 
@@ -193,6 +209,7 @@ def ticket_workspace(request, pk):
             "priorities": ["P1", "P2", "P3", "P4"],
             "now": timezone.now(),
             "active_nav": "dashboard",
+            "sidebar": _sidebar_context(),
         },
     )
 
@@ -280,7 +297,11 @@ def grouped_outages(request):
     return render(
         request,
         "triage/outages.html",
-        {"clusters": clusters, "active_nav": "outages"},
+        {
+            "clusters": clusters,
+            "active_nav": "outages",
+            "sidebar": _sidebar_context(clusters=clusters),
+        },
     )
 
 
@@ -293,5 +314,6 @@ def routing_rules_view(request):
             "rules": RULE_DEFINITIONS,
             "sla_targets": SLA_TARGETS,
             "active_nav": "rules",
+            "sidebar": _sidebar_context(),
         },
     )

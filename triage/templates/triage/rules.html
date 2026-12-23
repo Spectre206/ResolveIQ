@@ -1,82 +1,116 @@
 {% extends "triage/base.html" %}
-{% block title %}Routing &amp; SLA Rules — ResolveIQ{% endblock %}
+{% block title %}Routing & SLA Rules | ResolveIQ{% endblock %}
 
 {% block content %}
-<div class="mb-6">
-  <h1 class="text-2xl font-bold text-slate-900">Routing &amp; SLA Rules</h1>
-  <p class="text-sm text-slate-500 mt-0.5">AI extracts structured facts from natural language, while explicit business rules govern priority, team assignment, and SLA deadlines.</p>
+<!-- Top Header Bar -->
+<div class="h-14 px-6 lg:px-8 border-b border-zinc-200 flex items-center justify-between gap-4 bg-white sticky top-0 z-20">
+  <div>
+    <h1 class="text-base font-bold text-zinc-900 tracking-tight">Routing &amp; SLA Rules</h1>
+  </div>
+  <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200">
+    Transparent Rule Engine
+  </span>
 </div>
 
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-  <!-- Priority Rules -->
-  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-    <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200">
-      <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide">Priority Calculation Rules</h2>
-    </div>
-    <div class="divide-y divide-slate-100">
-      {% for r in rules %}
-      <div class="p-4 flex items-start gap-3">
-        <span class="px-2 py-0.5 rounded font-mono text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">{{ r.id }} &rarr; {{ r.priority }}</span>
-        <p class="text-xs text-slate-700 leading-relaxed">{{ r.condition }}</p>
+<div class="px-6 lg:px-8 py-6 space-y-8">
+  <p class="text-xs text-zinc-500 max-w-3xl">
+    Gemini AI extracts structured facts (affected service, urgency, business impact) from incoming tickets, while these explicit rules calculate the final priority level, team assignment, and SLA deadlines consistently every time.
+  </p>
+
+  <!-- Priority Matrix & SLA Targets -->
+  <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+    <!-- Priority Rules Table -->
+    <section class="xl:col-span-2 rounded-lg border border-zinc-200 bg-white overflow-hidden">
+      <div class="px-5 py-3 border-b border-zinc-200 bg-zinc-50/70">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-600">Priority Assignment Rules</h2>
       </div>
-      {% endfor %}
-    </div>
-  </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-zinc-200 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              <th scope="col" class="py-2.5 pl-5 pr-3 w-20">Rule</th>
+              <th scope="col" class="py-2.5 px-3 w-28">Priority</th>
+              <th scope="col" class="py-2.5 pl-3 pr-5">Trigger Condition</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-zinc-200/80 text-xs">
+            {% for r in rules %}
+            <tr class="hover:bg-zinc-50/60">
+              <td class="py-3 pl-5 pr-3 font-mono font-bold text-zinc-900">{{ r.id }}</td>
+              <td class="py-3 px-3">
+                {% if r.priority == 'P1' %}
+                  <span class="px-2 py-0.5 font-semibold rounded bg-red-50 text-red-700 border border-red-200">P1 Critical</span>
+                {% elif r.priority == 'P2' %}
+                  <span class="px-2 py-0.5 font-semibold rounded bg-orange-50 text-orange-700 border border-orange-200">P2 High</span>
+                {% elif r.priority == 'P3' %}
+                  <span class="px-2 py-0.5 font-semibold rounded bg-amber-50 text-amber-800 border border-amber-200">P3 Medium</span>
+                {% else %}
+                  <span class="px-2 py-0.5 font-semibold rounded bg-zinc-100 text-zinc-700 border border-zinc-200">P4 Low</span>
+                {% endif %}
+              </td>
+              <td class="py-3 pl-3 pr-5 text-zinc-700 leading-relaxed">{{ r.condition }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
 
-  <!-- SLA Targets -->
-  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-    <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200">
-      <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide">SLA Response &amp; Resolution Targets</h2>
-    </div>
-    <table class="w-full text-left text-xs">
-      <thead class="bg-slate-50 text-slate-500 uppercase">
-        <tr>
-          <th class="px-5 py-3">Priority</th>
-          <th class="px-5 py-3">Response Target</th>
-          <th class="px-5 py-3">Resolution Target</th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-slate-100">
-        {% for code, info in sla_targets.items %}
-        <tr>
-          <td class="px-5 py-3 font-bold text-slate-900">{{ code }} ({{ info.label }})</td>
-          <td class="px-5 py-3 text-slate-700">{{ info.response_mins }} minutes</td>
-          <td class="px-5 py-3 text-slate-700">{{ info.resolution_hours }} hours</td>
-        </tr>
+    <!-- SLA Targets -->
+    <section class="rounded-lg border border-zinc-200 bg-white overflow-hidden">
+      <div class="px-5 py-3 border-b border-zinc-200 bg-zinc-50/70">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-600">SLA Targets by Priority</h2>
+      </div>
+      <div class="divide-y divide-zinc-200/80 text-xs">
+        {% for priority, sla in sla_targets.items %}
+        <div class="px-5 py-3.5 flex items-center justify-between">
+          <span class="font-mono font-bold text-zinc-900">{{ priority }}</span>
+          <div class="text-right font-mono text-zinc-600">
+            <div>Response: <span class="font-semibold text-zinc-900">{{ sla.response_label }}</span></div>
+            <div class="text-[11px] text-zinc-500 mt-0.5">Resolution: {{ sla.resolution_label }}</div>
+          </div>
+        </div>
         {% endfor %}
-      </tbody>
-    </table>
+      </div>
+    </section>
   </div>
-</div>
 
-<!-- Service Catalog -->
-<div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-  <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200">
-    <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide">Service Catalog &amp; Owning Teams</h2>
-  </div>
-  <table class="w-full text-left text-xs">
-    <thead class="bg-slate-50 text-slate-500 uppercase">
-      <tr>
-        <th class="px-5 py-3">Service</th>
-        <th class="px-5 py-3">Criticality</th>
-        <th class="px-5 py-3">Owning Team</th>
-        <th class="px-5 py-3">Description</th>
-      </tr>
-    </thead>
-    <tbody class="divide-y divide-slate-100">
-      {% for s in services %}
-      <tr>
-        <td class="px-5 py-3 font-semibold text-slate-900">{{ s.name }}</td>
-        <td class="px-5 py-3">
-          <span class="px-2 py-0.5 rounded-full font-semibold {% if s.criticality == 'Critical' %}bg-rose-100 text-rose-700{% elif s.criticality == 'High' %}bg-amber-100 text-amber-800{% else %}bg-slate-100 text-slate-700{% endif %}">
-            {{ s.criticality }}
-          </span>
-        </td>
-        <td class="px-5 py-3 text-slate-700 font-medium">{{ s.owning_team }}</td>
-        <td class="px-5 py-3 text-slate-500">{{ s.description }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <!-- Service Catalog Table -->
+  <section class="rounded-lg border border-zinc-200 bg-white overflow-hidden">
+    <div class="px-5 py-3 border-b border-zinc-200 bg-zinc-50/70 flex items-center justify-between">
+      <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-600">IT Service Catalog &amp; Owning Teams</h2>
+      <span class="font-mono text-[11px] text-zinc-500">{{ services|length }} registered services</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-zinc-200 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            <th scope="col" class="py-2.5 pl-5 pr-3">Service Name</th>
+            <th scope="col" class="py-2.5 px-3 w-36">Criticality</th>
+            <th scope="col" class="py-2.5 px-3 w-56">Owning Team</th>
+            <th scope="col" class="py-2.5 pl-3 pr-5">Description</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-zinc-200/80 text-xs">
+          {% for svc in services %}
+          <tr class="hover:bg-zinc-50/60">
+            <td class="py-3 pl-5 pr-3 font-semibold text-zinc-900">{{ svc.name }}</td>
+            <td class="py-3 px-3">
+              {% if svc.criticality == 'Critical' %}
+                <span class="px-2 py-0.5 font-semibold rounded bg-red-50 text-red-700 border border-red-200">Critical</span>
+              {% elif svc.criticality == 'High' %}
+                <span class="px-2 py-0.5 font-semibold rounded bg-orange-50 text-orange-700 border border-orange-200">High</span>
+              {% else %}
+                <span class="px-2 py-0.5 font-semibold rounded bg-zinc-100 text-zinc-700 border border-zinc-200">{{ svc.criticality }}</span>
+              {% endif %}
+            </td>
+            <td class="py-3 px-3 font-medium text-teal-800">{{ svc.owning_team }}</td>
+            <td class="py-3 pl-3 pr-5 text-zinc-600">{{ svc.description }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
 </div>
 {% endblock %}

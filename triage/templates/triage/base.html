@@ -1,64 +1,308 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block title %}ResolveIQ — AI Helpdesk Assistant{% endblock %}</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}ResolveIQ | AI Helpdesk Assistant{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://unpkg.com/htmx.org@2.0.3"></script>
   <style>
-    .htmx-indicator { display: none; }
-    .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { display: inline-flex; }
+    body {
+      font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+      background-color: #ffffff;
+      color: #18181b;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+    /* Native slide-over dialog styling */
+    dialog#new-ticket-drawer {
+      margin: 0 0 0 auto;
+      height: 100dvh;
+      max-height: 100dvh;
+      width: min(520px, 100vw);
+      max-width: 100vw;
+      padding: 0;
+      border: 0;
+      border-left: 1px solid #e4e4e7;
+      background: #ffffff;
+      box-shadow: -12px 0 32px rgba(24, 24, 27, 0.08);
+    }
+    dialog#new-ticket-drawer::backdrop {
+      background: rgba(24, 24, 27, 0.35);
+      backdrop-filter: blur(2px);
+    }
+    dialog#new-ticket-drawer[open] {
+      display: flex;
+      flex-direction: column;
+    }
+    .htmx-indicator { opacity: 0; transition: opacity 150ms ease; }
+    .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { opacity: 1; }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans antialiased">
-  <!-- Top Navigation -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <div class="flex items-center gap-8">
+<body class="min-h-screen bg-white text-zinc-900">
+  <div class="flex min-h-screen w-full">
+
+    <!-- Persistent Left Sidebar (Option 1: Crisp Light Enterprise) -->
+    <aside class="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col border-r border-zinc-200 bg-zinc-50/90">
+      <!-- Brand -->
+      <div class="h-14 px-5 flex items-center justify-between border-b border-zinc-200">
         <a href="{% url 'dashboard' %}" class="flex items-center gap-2.5 group">
-          <div class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-sm group-hover:bg-indigo-700 transition">
-            R
+          <div class="w-7 h-7 rounded-md bg-teal-700 text-white flex items-center justify-center font-bold text-xs tracking-tight">
+            RQ
           </div>
-          <div>
-            <div class="font-bold text-slate-900 leading-tight text-base">ResolveIQ</div>
-            <div class="text-[11px] text-slate-500 leading-tight">AI Helpdesk Assistant</div>
+          <div class="leading-none">
+            <div class="font-bold text-zinc-900 text-sm tracking-tight group-hover:text-teal-700 transition">ResolveIQ</div>
+            <div class="text-[11px] text-zinc-500 mt-0.5">AI Helpdesk Assistant</div>
           </div>
         </a>
-        <nav class="hidden md:flex items-center gap-1">
-          <a href="{% url 'dashboard' %}"
-             class="px-3.5 py-2 rounded-lg text-sm font-medium transition {% if active_nav == 'dashboard' %}bg-indigo-50 text-indigo-700{% else %}text-slate-600 hover:bg-slate-100 hover:text-slate-900{% endif %}">
-            Support Dashboard
-          </a>
-          <a href="{% url 'grouped_outages' %}"
-             class="px-3.5 py-2 rounded-lg text-sm font-medium transition {% if active_nav == 'outages' %}bg-indigo-50 text-indigo-700{% else %}text-slate-600 hover:bg-slate-100 hover:text-slate-900{% endif %}">
-            Grouped Outages
-          </a>
-          <a href="{% url 'routing_rules' %}"
-             class="px-3.5 py-2 rounded-lg text-sm font-medium transition {% if active_nav == 'rules' %}bg-indigo-50 text-indigo-700{% else %}text-slate-600 hover:bg-slate-100 hover:text-slate-900{% endif %}">
-            Routing &amp; SLA Rules
-          </a>
-        </nav>
       </div>
-      <div class="flex items-center gap-3">
-        <span class="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-          Demo Workspace Active
-        </span>
+
+      <!-- Primary Action -->
+      <div class="p-3.5 border-b border-zinc-200/80">
+        <button type="button" onclick="openTicketDrawer()"
+                class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-md bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          <span>New Support Ticket</span>
+        </button>
       </div>
-    </div>
-  </header>
 
-  <!-- Main Content -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7">
-    {% block content %}{% endblock %}
-  </main>
+      <!-- Navigation -->
+      <nav class="flex-1 px-3 py-4 space-y-6 overflow-y-auto" aria-label="Primary">
+        <div>
+          <div class="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Workspace</div>
+          <ul class="space-y-0.5 text-sm">
+            <li>
+              <a href="{% url 'dashboard' %}"
+                 class="flex items-center justify-between px-2.5 py-2 rounded-md font-medium transition {% if active_nav == 'dashboard' and not active_priority and not active_status %}bg-white text-zinc-900 border border-zinc-200 shadow-2xs{% else %}text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900{% endif %}">
+                <span class="flex items-center gap-2.5">
+                  <svg class="w-4 h-4 {% if active_nav == 'dashboard' and not active_priority and not active_status %}text-teal-700{% else %}text-zinc-400{% endif %}" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12"/></svg>
+                  Support Queue
+                </span>
+                <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600">{{ sidebar.open_count }}</span>
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'grouped_outages' %}"
+                 class="flex items-center justify-between px-2.5 py-2 rounded-md font-medium transition {% if active_nav == 'outages' %}bg-white text-zinc-900 border border-zinc-200 shadow-2xs{% else %}text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900{% endif %}">
+                <span class="flex items-center gap-2.5">
+                  <svg class="w-4 h-4 {% if active_nav == 'outages' %}text-teal-700{% else %}text-zinc-400{% endif %}" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244"/></svg>
+                  Grouped Outages
+                </span>
+                {% if sidebar.cluster_count %}
+                <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 font-semibold">{{ sidebar.cluster_count }}</span>
+                {% else %}
+                <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-500">0</span>
+                {% endif %}
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'routing_rules' %}"
+                 class="flex items-center justify-between px-2.5 py-2 rounded-md font-medium transition {% if active_nav == 'rules' %}bg-white text-zinc-900 border border-zinc-200 shadow-2xs{% else %}text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900{% endif %}">
+                <span class="flex items-center gap-2.5">
+                  <svg class="w-4 h-4 {% if active_nav == 'rules' %}text-teal-700{% else %}text-zinc-400{% endif %}" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75"/></svg>
+                  Routing &amp; SLA Rules
+                </span>
+              </a>
+            </li>
+          </ul>
+        </div>
 
-  <footer class="border-t border-slate-200 bg-white mt-12">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
-      <span>ResolveIQ — AI Helpdesk Assistant for IT Support Teams</span>
-      <span>Built with Django, HTMX, Tailwind CSS &amp; Google Gemini</span>
+        <!-- Quick Views -->
+        <div>
+          <div class="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Quick Views</div>
+          <ul class="space-y-0.5 text-sm">
+            <li>
+              <a href="{% url 'dashboard' %}?priority=P1"
+                 class="flex items-center justify-between px-2.5 py-1.5 rounded-md font-medium transition {% if active_priority == 'P1' %}bg-white text-zinc-900 border border-zinc-200{% else %}text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900{% endif %}">
+                <span class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-red-600"></span>
+                  P1 Critical
+                </span>
+                <span class="font-mono text-[11px] text-red-600 font-semibold">{{ sidebar.p1_count }}</span>
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'dashboard' %}?status=Needs+Clarification"
+                 class="flex items-center justify-between px-2.5 py-1.5 rounded-md font-medium transition {% if active_status == 'Needs Clarification' %}bg-white text-zinc-900 border border-zinc-200{% else %}text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900{% endif %}">
+                <span class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                  Missing Info
+                </span>
+                <span class="font-mono text-[11px] text-amber-700 font-semibold">{{ sidebar.needs_info_count }}</span>
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'dashboard' %}?status=Pending+Review"
+                 class="flex items-center justify-between px-2.5 py-1.5 rounded-md font-medium transition {% if active_status == 'Pending Review' %}bg-white text-zinc-900 border border-zinc-200{% else %}text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900{% endif %}">
+                <span class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-teal-600"></span>
+                  Pending Review
+                </span>
+                <span class="font-mono text-[11px] text-zinc-600">{{ sidebar.pending_review }}</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+      </nav>
+
+      <!-- AI Engine Status Footer -->
+      <div class="p-3.5 border-t border-zinc-200 bg-zinc-50">
+        <div class="flex items-center gap-2 text-xs">
+          {% if sidebar.ai_live %}
+          <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+          <div class="min-w-0">
+            <div class="font-semibold text-zinc-800 truncate">Gemini AI Connected</div>
+            <div class="font-mono text-[11px] text-zinc-500 truncate">{{ sidebar.ai_model }}</div>
+          </div>
+          {% else %}
+          <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+          <div class="min-w-0">
+            <div class="font-semibold text-zinc-800 truncate">Local Fallback Mode</div>
+            <div class="font-mono text-[11px] text-zinc-500 truncate">No API key set</div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Full-Width Content Column -->
+    <div class="flex-1 min-w-0 flex flex-col bg-white">
+      <!-- Mobile Header -->
+      <header class="lg:hidden h-14 px-4 border-b border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2">
+        <a href="{% url 'dashboard' %}" class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-md bg-teal-700 text-white flex items-center justify-center font-bold text-xs">RQ</div>
+          <span class="font-bold text-sm text-zinc-900">ResolveIQ</span>
+        </a>
+        <div class="flex items-center gap-2 text-xs">
+          <a href="{% url 'dashboard' %}" class="px-2 py-1 rounded {% if active_nav == 'dashboard' %}bg-zinc-200 text-zinc-900 font-semibold{% else %}text-zinc-600{% endif %}">Queue</a>
+          <a href="{% url 'grouped_outages' %}" class="px-2 py-1 rounded {% if active_nav == 'outages' %}bg-zinc-200 text-zinc-900 font-semibold{% else %}text-zinc-600{% endif %}">Outages</a>
+          <a href="{% url 'routing_rules' %}" class="px-2 py-1 rounded {% if active_nav == 'rules' %}bg-zinc-200 text-zinc-900 font-semibold{% else %}text-zinc-600{% endif %}">Rules</a>
+          <button type="button" onclick="openTicketDrawer()" class="px-2.5 py-1.5 rounded bg-zinc-900 text-white font-semibold">+ Ticket</button>
+        </div>
+      </header>
+
+      <!-- Page Body -->
+      <main class="flex-1 w-full">
+        {% block content %}{% endblock %}
+      </main>
     </div>
-  </footer>
+  </div>
+
+  <!-- Global Slide-Over Drawer for Submitting New Tickets -->
+  <dialog id="new-ticket-drawer" aria-labelledby="drawer-title">
+    <div class="px-6 py-4 border-b border-zinc-200 flex items-center justify-between bg-zinc-50">
+      <div>
+        <h2 id="drawer-title" class="text-sm font-bold text-zinc-900">Submit New Support Ticket</h2>
+        <p class="text-xs text-zinc-500 mt-0.5">AI extracts service, priority, duplicates, and suggested fixes automatically.</p>
+      </div>
+      <button type="button" onclick="closeTicketDrawer()" aria-label="Close drawer"
+              class="p-1.5 rounded-md text-zinc-400 hover:text-zinc-900 hover:bg-zinc-200/70 transition cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+      <!-- Quick Demo Presets -->
+      <div>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-2">Load a Demo Scenario</div>
+        <div class="grid grid-cols-1 gap-2">
+          {% for s in sidebar.demo_scenarios %}
+          <button type="button"
+                  onclick="loadScenarioAndOpen('{{ s.title|escapejs }}', '{{ s.description|escapejs }}', '{{ s.reporter|escapejs }}')"
+                  class="text-left px-3 py-2 rounded-md border border-zinc-200 hover:border-teal-600 hover:bg-teal-50/40 transition flex items-center justify-between gap-2 cursor-pointer">
+            <span class="text-xs font-semibold text-zinc-800">{{ s.label }}</span>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 shrink-0">{{ s.badge }}</span>
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <form id="ticket-submit-form" method="post" action="{% url 'submit_ticket' %}" class="space-y-4">
+        {% csrf_token %}
+        <div>
+          <label for="drawer-ticket-title" class="block text-xs font-semibold text-zinc-700 mb-1.5">Subject</label>
+          <input id="drawer-ticket-title" name="title" type="text" required
+                 placeholder="e.g., Checkout page returning 504 timeout on card payment"
+                 class="w-full px-3 py-2 text-sm border border-zinc-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600">
+        </div>
+        <div>
+          <label for="drawer-ticket-desc" class="block text-xs font-semibold text-zinc-700 mb-1.5">Description</label>
+          <textarea id="drawer-ticket-desc" name="description" rows="6" required
+                    placeholder="Describe the issue, affected service, error messages, and who is impacted..."
+                    class="w-full px-3 py-2 text-sm border border-zinc-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600"></textarea>
+        </div>
+        <div>
+          <label for="drawer-ticket-reporter" class="block text-xs font-semibold text-zinc-700 mb-1.5">Reporter Name &amp; Department</label>
+          <input id="drawer-ticket-reporter" name="reporter" type="text"
+                 placeholder="e.g., Nadia Gul (Customer Support)"
+                 class="w-full px-3 py-2 text-sm border border-zinc-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600">
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-zinc-200">
+          <button type="button" onclick="closeTicketDrawer()"
+                  class="px-3.5 py-2 text-xs font-semibold text-zinc-600 hover:text-zinc-900 rounded-md border border-zinc-200 hover:bg-zinc-50 cursor-pointer">
+            Cancel
+          </button>
+          <button id="drawer-submit-btn" type="submit"
+                  class="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold rounded-md transition inline-flex items-center gap-2 cursor-pointer">
+            <svg id="drawer-spinner" class="hidden w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+            </svg>
+            <span id="drawer-submit-label">Analyze &amp; Route Ticket</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <script>
+    const drawer = document.getElementById('new-ticket-drawer');
+    function openTicketDrawer() {
+      if (!drawer.open) drawer.showModal();
+      document.getElementById('drawer-ticket-title').focus();
+    }
+    function closeTicketDrawer() {
+      if (drawer.open) drawer.close();
+    }
+    function loadScenarioAndOpen(title, description, reporter) {
+      document.getElementById('drawer-ticket-title').value = title;
+      document.getElementById('drawer-ticket-desc').value = description;
+      document.getElementById('drawer-ticket-reporter').value = reporter;
+      if (!drawer.open) drawer.showModal();
+    }
+    // Close drawer when clicking backdrop
+    drawer.addEventListener('click', (e) => {
+      const rect = drawer.getBoundingClientRect();
+      if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+        drawer.close();
+      }
+    });
+    // Loading indicator on submit
+    document.getElementById('ticket-submit-form').addEventListener('submit', () => {
+      const btn = document.getElementById('drawer-submit-btn');
+      btn.disabled = true;
+      btn.classList.add('opacity-75');
+      document.getElementById('drawer-spinner').classList.remove('hidden');
+      document.getElementById('drawer-submit-label').textContent = 'Analyzing with Gemini...';
+    });
+  </script>
 </body>
 </html>

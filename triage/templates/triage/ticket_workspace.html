@@ -1,194 +1,270 @@
 {% extends "triage/base.html" %}
-{% block title %}{{ ticket.ticket_code }} — Ticket Workspace{% endblock %}
+{% block title %}{{ ticket.ticket_code }} | Ticket Workspace | ResolveIQ{% endblock %}
 
 {% block content %}
-<div class="mb-5">
-  <a href="{% url 'dashboard' %}" class="text-xs font-medium text-indigo-600 hover:underline">&larr; Back to Support Dashboard</a>
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mt-2">
-    <div>
-      <div class="flex items-center gap-2.5">
-        <span class="text-sm font-mono font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-md border border-indigo-200">{{ ticket.ticket_code }}</span>
-        <span class="text-xs text-slate-500">Reported by <strong class="text-slate-700">{{ ticket.reporter }}</strong> &middot; {{ ticket.created_at|timesince }} ago</span>
-      </div>
-      <h1 class="text-2xl font-bold text-slate-900 mt-1.5">{{ ticket.title }}</h1>
+<!-- Top Breadcrumb & Ticket Header -->
+<div class="px-6 lg:px-8 py-4 border-b border-zinc-200 bg-white sticky top-0 z-20 flex flex-wrap items-center justify-between gap-4">
+  <div class="min-w-0">
+    <div class="flex items-center gap-2 text-xs text-zinc-500">
+      <a href="{% url 'dashboard' %}" class="hover:text-zinc-900 font-medium">Support Queue</a>
+      <span>/</span>
+      <span class="font-mono font-semibold text-zinc-800">{{ ticket.ticket_code }}</span>
+      {% if analysis %}
+      <span>/</span>
+      <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600">{{ analysis.ai_source }}</span>
+      {% endif %}
     </div>
+    <h1 class="text-lg font-bold text-zinc-900 tracking-tight mt-1">{{ ticket.title }}</h1>
+  </div>
+
+  <div class="flex items-center gap-2 shrink-0">
     {% if analysis %}
-    <div class="flex items-center gap-2 shrink-0">
-      <span class="px-3 py-1.5 rounded-lg text-sm font-bold {% if analysis.computed_priority == 'P1' %}bg-rose-100 text-rose-800 border border-rose-200{% elif analysis.computed_priority == 'P2' %}bg-orange-100 text-orange-800 border border-orange-200{% elif analysis.computed_priority == 'P3' %}bg-amber-100 text-amber-800 border border-amber-200{% else %}bg-slate-100 text-slate-700 border border-slate-200{% endif %}">
-        {{ analysis.computed_priority }} Priority
-      </span>
-      <span class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700">
-        Team: {{ analysis.assigned_team }}
-      </span>
-    </div>
+      {% if analysis.computed_priority == 'P1' %}
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded bg-red-50 text-red-700 border border-red-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-red-600"></span>P1 Critical
+        </span>
+      {% elif analysis.computed_priority == 'P2' %}
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded bg-orange-50 text-orange-700 border border-orange-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-orange-500"></span>P2 High
+        </span>
+      {% elif analysis.computed_priority == 'P3' %}
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded bg-amber-50 text-amber-800 border border-amber-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>P3 Medium
+        </span>
+      {% else %}
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded bg-zinc-100 text-zinc-700 border border-zinc-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>P4 Low
+        </span>
+      {% endif %}
     {% endif %}
+    <a href="{% url 'dashboard' %}" class="px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-900 border border-zinc-200 rounded-md hover:bg-zinc-50 transition">
+      &larr; Back to Queue
+    </a>
   </div>
 </div>
 
-<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-  <!-- LEFT COLUMN (7 cols): Ticket Text, AI Analysis, Missing Info, Related & Past Fixes -->
-  <div class="lg:col-span-7 space-y-5">
-    <!-- 1. Original Ticket + Evidence Quotes -->
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
-      <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide mb-2">Original Ticket Description</h2>
-      <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">{{ ticket.description }}</p>
+<!-- Full-Width 2-Column Workspace + Right Inspector -->
+<div class="flex flex-col lg:flex-row min-h-[calc(100vh-8rem)]">
 
-      {% if analysis and analysis.evidence_quotes %}
-      <div class="mt-4 pt-3 border-t border-slate-100">
-        <div class="text-xs font-semibold text-indigo-700 uppercase tracking-wide mb-2">Key Evidence Extracted by AI</div>
-        <div class="flex flex-wrap gap-2">
-          {% for q in analysis.evidence_quotes %}
-            <span class="inline-block text-xs bg-indigo-50 text-indigo-900 border border-indigo-200 px-2.5 py-1 rounded-md">&ldquo;{{ q }}&rdquo;</span>
-          {% endfor %}
+  <!-- Left Main Column (~65%) -->
+  <div class="flex-1 min-w-0 px-6 lg:px-8 py-6 space-y-6 bg-white">
+
+    {% if analysis and analysis.needs_clarification %}
+    <!-- Missing Info & Follow-Up Questions Alert -->
+    <section class="rounded-lg border border-amber-300 bg-amber-50/70 p-5">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-amber-950">Missing Info &amp; Follow-Up Questions</h2>
+          <p class="text-xs text-amber-800 mt-0.5">
+            AI confidence is <span class="font-mono font-semibold">{{ analysis.confidence_score }}%</span>. Gather these details before escalating.
+          </p>
         </div>
+        <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">Low Confidence</span>
       </div>
-      {% endif %}
-    </div>
 
-    {% if analysis %}
-    <!-- 2. Missing Info & Smart Follow-Up Questions (shown when ticket is vague) -->
-    {% if analysis.needs_clarification %}
-    <div class="bg-amber-50 rounded-xl border border-amber-300 p-5">
-      <div class="flex items-center justify-between mb-2">
-        <h2 class="text-sm font-bold text-amber-900 uppercase tracking-wide">Missing Info &amp; Follow-Up Questions</h2>
-        <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-200 text-amber-900">Low Confidence ({{ analysis.confidence_score }}%)</span>
-      </div>
-      <p class="text-xs text-amber-800 mb-3">ResolveIQ detected insufficient details in this ticket and recommends requesting clarification before escalating.</p>
       {% if analysis.missing_info %}
-      <div class="mb-3">
-        <div class="text-xs font-semibold text-amber-900 mb-1">Missing Details:</div>
-        <ul class="list-disc list-inside text-xs text-amber-900 space-y-0.5">
-          {% for m in analysis.missing_info %}<li>{{ m }}</li>{% endfor %}
+      <div class="mt-3">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-900 mb-1.5">Missing Details</div>
+        <ul class="list-disc list-inside text-xs text-amber-950 space-y-1">
+          {% for item in analysis.missing_info %}
+          <li>{{ item }}</li>
+          {% endfor %}
         </ul>
       </div>
       {% endif %}
+
       {% if analysis.followup_questions %}
-      <div>
-        <div class="text-xs font-semibold text-amber-900 mb-1">Suggested Questions to Send Reporter:</div>
-        <ul class="list-decimal list-inside text-xs text-amber-900 space-y-1 bg-white/70 rounded-lg p-3 border border-amber-200">
-          {% for fq in analysis.followup_questions %}<li>{{ fq }}</li>{% endfor %}
-        </ul>
+      <div class="mt-3.5 pt-3 border-t border-amber-200/80">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-900 mb-1.5">Suggested Follow-Up Questions for Reporter</div>
+        <ol class="list-decimal list-inside text-xs text-amber-950 space-y-1.5 font-medium">
+          {% for q in analysis.followup_questions %}
+          <li>{{ q }}</li>
+          {% endfor %}
+        </ol>
       </div>
       {% endif %}
-    </div>
+    </section>
     {% endif %}
 
-    <!-- 3. AI Understanding Card -->
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide">AI Ticket Analysis</h2>
-        <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">Engine: {{ analysis.ai_source }}</span>
-      </div>
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-        <div class="bg-slate-50 rounded-lg p-3 border border-slate-100">
-          <div class="text-[11px] text-slate-500">Category</div>
-          <div class="text-sm font-semibold text-slate-900 mt-0.5">{{ analysis.category }}</div>
-        </div>
-        <div class="bg-slate-50 rounded-lg p-3 border border-slate-100">
-          <div class="text-[11px] text-slate-500">Affected Service</div>
-          <div class="text-sm font-semibold text-slate-900 mt-0.5">{{ analysis.affected_service.name|default:"Unidentified" }}</div>
-        </div>
-        <div class="bg-slate-50 rounded-lg p-3 border border-slate-100">
-          <div class="text-[11px] text-slate-500">Urgency</div>
-          <div class="text-sm font-semibold text-slate-900 mt-0.5">{{ analysis.ai_urgency }}</div>
-        </div>
-        <div class="bg-slate-50 rounded-lg p-3 border border-slate-100">
-          <div class="text-[11px] text-slate-500">Business Impact</div>
-          <div class="text-sm font-semibold text-slate-900 mt-0.5">{{ analysis.ai_impact }}</div>
+    <!-- Original Ticket Report & Evidence -->
+    <section class="rounded-lg border border-zinc-200 bg-white">
+      <div class="px-5 py-3 border-b border-zinc-200 bg-zinc-50/70 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-600">Incident Description</h2>
+        <div class="text-xs text-zinc-500">
+          Reported by <span class="font-semibold text-zinc-800">{{ ticket.reporter }}</span>
+          <span class="mx-1.5 text-zinc-300">|</span>
+          <span class="font-mono">{{ ticket.created_at|date:"M d, Y H:i" }}</span>
         </div>
       </div>
-      <div>
-        <div class="flex items-center justify-between text-xs mb-1">
-          <span class="font-medium text-slate-600">AI Extraction Confidence</span>
-          <span class="font-bold text-slate-900">{{ analysis.confidence_score }}%</span>
-        </div>
-        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-          <div class="h-full rounded-full {% if analysis.confidence_score >= 75 %}bg-emerald-500{% elif analysis.confidence_score >= 55 %}bg-amber-500{% else %}bg-rose-500{% endif %}"
-               style="width: {{ analysis.confidence_score }}%"></div>
-        </div>
-      </div>
-    </div>
-    {% endif %}
+      <div class="p-5 space-y-4">
+        <p class="text-sm text-zinc-800 leading-relaxed whitespace-pre-line">{{ ticket.description }}</p>
 
-    <!-- 4. Duplicate / Related Open Tickets & Suggested Past Fixes -->
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
-      <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide mb-3">Duplicate Detection &amp; Suggested Past Fixes</h2>
-
-      <div class="mb-4">
-        <div class="text-xs font-semibold text-indigo-700 uppercase tracking-wide mb-2">Related Open Tickets (Possible Outage / Duplicate)</div>
-        {% if related_open %}
-          <div class="space-y-2">
-            {% for link in related_open %}
-            <a href="{% url 'ticket_workspace' link.target_ticket.pk %}"
-               class="flex items-center justify-between p-3 rounded-lg border border-indigo-100 bg-indigo-50/40 hover:bg-indigo-50 transition">
-              <div>
-                <span class="text-xs font-mono font-bold text-indigo-700">{{ link.target_ticket.ticket_code }}</span>
-                <span class="text-sm font-medium text-slate-800 ml-2">{{ link.target_ticket.title }}</span>
-              </div>
-              <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 shrink-0">{{ link.similarity_pct }}% match</span>
-            </a>
+        {% if analysis and analysis.evidence_quotes %}
+        <div class="pt-4 border-t border-zinc-100">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-2">Key Evidence Extracted by AI</div>
+          <div class="flex flex-wrap gap-2">
+            {% for quote in analysis.evidence_quotes %}
+            <span class="text-xs px-2.5 py-1 rounded bg-teal-50/80 text-teal-900 border border-teal-200/80">
+              &ldquo;{{ quote }}&rdquo;
+            </span>
             {% endfor %}
           </div>
-        {% else %}
-          <p class="text-xs text-slate-500 italic">No duplicate or related open tickets detected.</p>
+        </div>
         {% endif %}
       </div>
+    </section>
 
-      <div class="pt-3 border-t border-slate-100">
-        <div class="text-xs font-semibold text-emerald-700 uppercase tracking-wide mb-2">Suggested Past Fixes (Resolved Knowledge Base)</div>
-        {% if past_fixes %}
-          <div class="space-y-3">
-            {% for link in past_fixes %}
-            <div class="p-3.5 rounded-lg border border-emerald-200 bg-emerald-50/40">
-              <div class="flex items-center justify-between gap-2 mb-1">
-                <div class="text-xs font-bold text-slate-900">
-                  <span class="font-mono text-emerald-700">{{ link.target_ticket.ticket_code }}</span> &middot; {{ link.target_ticket.title }}
-                </div>
-                <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0">{{ link.similarity_pct }}% match</span>
-              </div>
-              <p class="text-xs text-slate-700 leading-relaxed"><strong class="text-emerald-800">Proven Fix:</strong> {{ link.target_ticket.resolution_summary }}</p>
+    <!-- AI Ticket Analysis Summary -->
+    {% if analysis %}
+    <section class="rounded-lg border border-zinc-200 bg-white">
+      <div class="px-5 py-3 border-b border-zinc-200 bg-zinc-50/70 flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-600">AI Ticket Analysis</h2>
+        <span class="font-mono text-[11px] text-zinc-500">Confidence: {{ analysis.confidence_score }}%</span>
+      </div>
+      <div class="p-5 space-y-4">
+        <p class="text-sm text-zinc-800 leading-relaxed">{{ analysis.ai_summary }}</p>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+          <div class="p-3 rounded-md bg-zinc-50 border border-zinc-200/80">
+            <div class="text-[11px] text-zinc-500">Affected Service</div>
+            <div class="text-xs font-semibold text-zinc-900 mt-0.5">
+              {% if analysis.affected_service %}{{ analysis.affected_service.name }}{% else %}<span class="text-amber-700">Unidentified</span>{% endif %}
             </div>
-            {% endfor %}
           </div>
-        {% else %}
-          <p class="text-xs text-slate-500 italic">No closely matching past resolutions found yet.</p>
-        {% endif %}
+          <div class="p-3 rounded-md bg-zinc-50 border border-zinc-200/80">
+            <div class="text-[11px] text-zinc-500">Category</div>
+            <div class="text-xs font-semibold text-zinc-900 mt-0.5">{{ analysis.category }}</div>
+          </div>
+          <div class="p-3 rounded-md bg-zinc-50 border border-zinc-200/80">
+            <div class="text-[11px] text-zinc-500">Urgency</div>
+            <div class="text-xs font-semibold text-zinc-900 mt-0.5">{{ analysis.urgency }}</div>
+          </div>
+          <div class="p-3 rounded-md bg-zinc-50 border border-zinc-200/80">
+            <div class="text-[11px] text-zinc-500">Business Impact</div>
+            <div class="text-xs font-semibold text-zinc-900 mt-0.5">{{ analysis.impact }}</div>
+          </div>
+        </div>
       </div>
+    </section>
+    {% endif %}
+
+    <!-- Duplicate & Outage Detection + Suggested Past Fixes -->
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+      <!-- Related Active Tickets -->
+      <section class="rounded-lg border border-zinc-200 bg-white flex flex-col">
+        <div class="px-5 py-3 border-b border-zinc-200 bg-zinc-50/70 flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-600">Duplicate &amp; Outage Detection</h2>
+          <span class="font-mono text-[11px] text-zinc-500">{{ related_open|length }} linked</span>
+        </div>
+        <div class="p-5 flex-1">
+          {% if related_open %}
+          <ul class="space-y-2.5">
+            {% for link in related_open %}
+            <li class="p-3 rounded-md border border-zinc-200 hover:border-teal-500 transition bg-zinc-50/40">
+              <div class="flex items-center justify-between gap-2">
+                <a href="{% url 'ticket_workspace' link.target_ticket.pk %}" class="font-mono text-xs font-bold text-teal-700 hover:underline">
+                  {{ link.target_ticket.ticket_code }}
+                </a>
+                <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">
+                  {% widthratio link.similarity_score 1 100 %}% match
+                </span>
+              </div>
+              <a href="{% url 'ticket_workspace' link.target_ticket.pk %}" class="block text-xs font-semibold text-zinc-900 mt-1 hover:text-teal-700">
+                {{ link.target_ticket.title }}
+              </a>
+              <p class="text-[11px] text-zinc-500 mt-1">{{ link.reason }}</p>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="text-xs text-zinc-500">No duplicate or correlated open tickets detected for this incident.</p>
+          {% endif %}
+        </div>
+      </section>
+
+      <!-- Suggested Past Fixes -->
+      <section class="rounded-lg border border-zinc-200 bg-white flex flex-col">
+        <div class="px-5 py-3 border-b border-zinc-200 bg-zinc-50/70 flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-600">Suggested Past Fixes</h2>
+          <span class="font-mono text-[11px] text-zinc-500">{{ past_fixes|length }} match{{ past_fixes|length|pluralize:"es" }}</span>
+        </div>
+        <div class="p-5 flex-1">
+          {% if past_fixes %}
+          <ul class="space-y-3">
+            {% for link in past_fixes %}
+            <li class="p-3.5 rounded-md border border-emerald-200 bg-emerald-50/40">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs font-bold text-emerald-800">{{ link.target_ticket.ticket_code }}</span>
+                <span class="font-mono text-[11px] text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded">
+                  {% widthratio link.similarity_score 1 100 %}% similar
+                </span>
+              </div>
+              <div class="text-xs font-semibold text-zinc-900 mt-1">{{ link.target_ticket.title }}</div>
+              <p class="text-xs text-zinc-700 mt-2 leading-relaxed border-t border-emerald-200/70 pt-2">
+                <span class="font-semibold text-emerald-900">Fix Applied:</span>
+                {{ link.target_ticket.resolution_summary }}
+              </p>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="text-xs text-zinc-500">No closely matching resolved incidents found in the knowledge base.</p>
+          {% endif %}
+        </div>
+      </section>
     </div>
+
   </div>
 
-  <!-- RIGHT COLUMN (5 cols): Routing & SLA Rules + Agent Approval & Activity History -->
-  <div class="lg:col-span-5 space-y-5">
-    {% if analysis %}
+  <!-- Right Sticky Inspector Panel (~35%) -->
+  <aside class="lg:w-[400px] xl:w-[440px] shrink-0 border-t lg:border-t-0 lg:border-l border-zinc-200 bg-zinc-50/70 px-6 py-6 space-y-6">
+
     <!-- Routing & SLA Rules Card -->
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide">Routing &amp; SLA Rules</h2>
-        <span class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">Rule {{ analysis.rule_id }}</span>
+    {% if analysis %}
+    <section class="rounded-lg border border-zinc-200 bg-white p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-600">Routing &amp; SLA Rules</h2>
+        <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-zinc-100 text-zinc-700 border border-zinc-200">{{ analysis.rule_id }}</span>
       </div>
-      <div class="bg-slate-50 rounded-lg p-3.5 border border-slate-200 text-xs text-slate-700 leading-relaxed mb-3">
+
+      <dl class="space-y-2.5 text-xs">
+        <div class="flex justify-between gap-2">
+          <dt class="text-zinc-500">Assigned Team</dt>
+          <dd class="font-semibold text-zinc-900 text-right">{{ analysis.assigned_team }}</dd>
+        </div>
+        <div class="flex justify-between gap-2">
+          <dt class="text-zinc-500">First Response SLA</dt>
+          <dd class="font-mono font-semibold text-zinc-900">{{ analysis.sla_response_due|date:"M d, H:i" }}</dd>
+        </div>
+        <div class="flex justify-between gap-2">
+          <dt class="text-zinc-500">Resolution Target</dt>
+          <dd class="font-mono font-semibold text-zinc-900">{{ analysis.sla_resolution_due|date:"M d, H:i" }}</dd>
+        </div>
+      </dl>
+
+      <!-- Confidence Meter -->
+      <div class="pt-3 border-t border-zinc-100">
+        <div class="flex items-center justify-between text-xs mb-1.5">
+          <span class="text-zinc-500">AI Extraction Confidence</span>
+          <span class="font-mono font-semibold {% if analysis.confidence_score < 65 %}text-amber-700{% else %}text-teal-700{% endif %}">{{ analysis.confidence_score }}%</span>
+        </div>
+        <div class="w-full h-1.5 bg-zinc-200 rounded-full overflow-hidden">
+          <div class="h-full rounded-full {% if analysis.confidence_score < 65 %}bg-amber-500{% else %}bg-teal-600{% endif %}"
+               style="width: {{ analysis.confidence_score }}%;"></div>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-zinc-500 leading-relaxed pt-2 border-t border-zinc-100">
         {{ analysis.rule_explanation }}
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div class="rounded-lg border border-slate-200 p-3">
-          <div class="text-[11px] text-slate-500">Response SLA Due</div>
-          <div class="text-xs font-bold text-slate-900 mt-0.5">{{ analysis.response_sla_due|date:"M d, H:i" }} UTC</div>
-        </div>
-        <div class="rounded-lg border border-slate-200 p-3">
-          <div class="text-[11px] text-slate-500">Resolution SLA Due</div>
-          <div class="text-xs font-bold text-slate-900 mt-0.5">{{ analysis.resolution_sla_due|date:"M d, H:i" }} UTC</div>
-        </div>
-      </div>
-      <div class="mt-3 text-right">
-        <a href="{% url 'routing_rules' %}" class="text-xs text-indigo-600 hover:underline">Inspect full priority &amp; SLA matrix &rarr;</a>
-      </div>
-    </div>
+      </p>
+    </section>
     {% endif %}
 
-    <!-- HTMX Swappable Agent Review + Activity History -->
-    <div id="review-activity-container">
+    <!-- HTMX-Swapped Agent Review & Activity History -->
+    <div id="review-and-activity-panel" class="space-y-6">
       {% include "triage/partials/review_and_activity.html" %}
     </div>
-  </div>
+
+  </aside>
 </div>
 {% endblock %}
