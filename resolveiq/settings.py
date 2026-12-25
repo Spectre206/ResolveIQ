@@ -104,5 +104,5 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Gemini API configuration (optional locally; fallback mode activates if unset)
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-helium")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 GEMINI_EMBEDDING_MODEL = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")

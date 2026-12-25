@@ -121,54 +121,61 @@ def _heuristic_analyze(title: str, description: str, service_names: list[str]) -
 
 
 def analyze_ticket_with_ai(title: str, description: str, service_names: list[str]) -> dict:
-    """Call Gemini (gemini-helium) for structured JSON extraction, with safe local fallback."""
+    """Call Gemini (gemini-3.5-flash-lite primary, with automatic model failover and local fallback)."""
     api_key = getattr(settings, "GEMINI_API_KEY", "")
     if not api_key:
         return _heuristic_analyze(title, description, service_names)
 
-    try:
-        from google import genai
+    primary = getattr(settings, "GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+    candidate_models = list(dict.fromkeys([primary, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-helium"]))
 
-        client = genai.Client(api_key=api_key)
-        services_list = ", ".join(service_names) if service_names else "General IT"
-        system_prompt = (
-            "You are ResolveIQ, an IT Helpdesk Assistant that extracts structured facts from "
-            "unstructured IT support tickets. Return ONLY valid JSON matching the schema.\n"
-            f"Known services: [{services_list}]. If the ticket does not clearly identify a service, "
-            "set affected_service to 'Unidentified'.\n"
-            "Be honest about uncertainty: if the ticket is vague or lacks key details (affected service, "
-            "error message, scope of users), set confidence_score below 65, list specific items in "
-            "missing_info, and write 2-3 concise followup_questions. Extract exact short phrases from "
-            "the ticket text into evidence_quotes."
-        )
-        user_input = f"Ticket Title: {title}\nTicket Description: {description}"
+    from google import genai
 
-        interaction = client.interactions.create(
-            model=getattr(settings, "GEMINI_MODEL", "gemini-helium"),
-            system_instruction=system_prompt,
-            input=user_input,
-            response_format=ANALYSIS_SCHEMA,
-            store=False,
-        )
-        raw_text = (getattr(interaction, "output_text", None) or "").strip()
-        if not raw_text and getattr(interaction, "outputs", None):
-            for out in reversed(interaction.outputs):
-                if getattr(out, "text", None):
-                    raw_text = out.text.strip()
-                    break
-        # Strip accidental markdown fences if present
-        if raw_text.startswith("```"):
-            raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.S)
-        data = json.loads(raw_text)
-        data["ai_source"] = getattr(settings, "GEMINI_MODEL", "gemini-helium")
-        # Normalize bounds
-        data["confidence_score"] = max(0, min(100, int(data.get("confidence_score", 75))))
-        return data
-    except Exception as exc:
-        logger.warning("Gemini analysis failed, falling back to local analyzer: %s", exc)
-        fallback = _heuristic_analyze(title, description, service_names)
-        fallback["ai_source"] = "local-fallback (API error)"
-        return fallback
+    client = genai.Client(api_key=api_key, http_options={"timeout": 15000})
+    services_list = ", ".join(service_names) if service_names else "General IT"
+    system_prompt = (
+        "You are ResolveIQ, an IT Helpdesk Assistant that extracts structured facts from "
+        "unstructured IT support tickets. Return ONLY valid JSON matching the schema.\n"
+        f"Known services: [{services_list}]. If the ticket does not clearly identify a service, "
+        "set affected_service to 'Unidentified'.\n"
+        "Be honest about uncertainty: if the ticket is vague or lacks key details (affected service, "
+        "error message, scope of users), set confidence_score below 65, list specific items in "
+        "missing_info, and write 2-3 concise followup_questions. Extract exact short phrases from "
+        "the ticket text into evidence_quotes."
+    )
+    user_input = f"Ticket Title: {title}\nTicket Description: {description}"
+
+    last_exc = None
+    for model_name in candidate_models:
+        try:
+            interaction = client.interactions.create(
+                model=model_name,
+                system_instruction=system_prompt,
+                input=user_input,
+                response_format=ANALYSIS_SCHEMA,
+                store=False,
+                timeout=15.0,
+            )
+            raw_text = (getattr(interaction, "output_text", None) or "").strip()
+            if not raw_text and getattr(interaction, "outputs", None):
+                for out in reversed(interaction.outputs):
+                    if getattr(out, "text", None):
+                        raw_text = out.text.strip()
+                        break
+            if raw_text.startswith("```"):
+                raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.S)
+            data = json.loads(raw_text)
+            data["ai_source"] = model_name
+            data["confidence_score"] = max(0, min(100, int(data.get("confidence_score", 75))))
+            return data
+        except Exception as exc:
+            last_exc = exc
+            logger.warning("Gemini model '%s' failed, trying next model: %s", model_name, exc)
+
+    logger.warning("All Gemini models failed, falling back to local analyzer: %s", last_exc)
+    fallback = _heuristic_analyze(title, description, service_names)
+    fallback["ai_source"] = "local-fallback (API error)"
+    return fallback
 
 
 def generate_embedding(text: str) -> list[float]:
@@ -180,7 +187,7 @@ def generate_embedding(text: str) -> list[float]:
     try:
         from google import genai
 
-        client = genai.Client(api_key=api_key)
+        client = genai.Client(api_key=api_key, http_options={"timeout": 8000})
         resp = client.models.embed_content(
             model=getattr(settings, "GEMINI_EMBEDDING_MODEL", "gemini-embedding-001"),
             contents=text,

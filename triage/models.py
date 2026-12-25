@@ -77,7 +77,7 @@ class TicketAnalysis(models.Model):
     followup_questions = models.JSONField(default=list, blank=True)
     needs_clarification = models.BooleanField(default=False)
     ai_summary = models.TextField(blank=True)
-    ai_source = models.CharField(max_length=40, default="gemini-helium")
+    ai_source = models.CharField(max_length=40, default="gemini-3.5-flash-lite")
     analysis_ms = models.IntegerField(default=0)
     raw_ai_json = models.JSONField(default=dict, blank=True)
 

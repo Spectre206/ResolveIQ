@@ -143,8 +143,8 @@ class EndToEndPipelineAndViewsTests(TestCase):
         self.assertEqual(sidebar["needs_info_count"], exact_clarify)
         self.assertEqual(sidebar["awaiting_action"], exact_pending + exact_clarify)
 
-    def test_default_ai_model_is_gemini_helium(self):
-        self.assertEqual(TicketAnalysis._meta.get_field("ai_source").default, "gemini-helium")
+    def test_default_ai_model_is_gemini_3_5_flash_lite(self):
+        self.assertEqual(TicketAnalysis._meta.get_field("ai_source").default, "gemini-3.5-flash-lite")
 
     def test_auto_submit_demo_scenario_and_clarification_retriage(self):
         # 1-click auto-submit vague demo scenario
