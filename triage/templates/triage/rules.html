@@ -4,62 +4,102 @@
 {% block content %}
 <!-- Top Header Bar -->
 <div class="h-14 px-6 lg:px-8 border-b border-zinc-200 flex items-center justify-between gap-4 bg-white sticky top-0 z-20">
-  <div>
-    <h1 class="text-base font-bold text-zinc-900 tracking-tight">Routing &amp; SLA Rules</h1>
-  </div>
-  <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200">
-    Transparent Rule Engine
+  <h1 class="text-base font-bold text-zinc-900 tracking-tight">Routing &amp; SLA Rules</h1>
+  <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 font-semibold">
+    Deterministic Policy Engine
   </span>
 </div>
 
-<div class="px-6 lg:px-8 py-6 space-y-8">
-  <p class="text-xs text-zinc-500 max-w-3xl">
-    Gemini AI extracts structured facts (affected service, urgency, business impact) from incoming tickets, while these explicit rules calculate the final priority level, team assignment, and SLA deadlines consistently every time.
-  </p>
+<div class="px-6 lg:px-8 py-6 space-y-6">
 
-  <!-- Priority Matrix & SLA Targets -->
+  <!-- Interactive Live Rule Simulator -->
+  <section class="rounded-lg border border-zinc-200 bg-white overflow-hidden">
+    <div class="px-5 py-3 border-b border-zinc-200 bg-zinc-50/70 flex items-center justify-between">
+      <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-600">Interactive Rule &amp; SLA Simulator</h2>
+      <span class="text-[11px] text-zinc-500">Test how deterministic rules score AI-extracted facts</span>
+    </div>
+    <div class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+      <form hx-get="{% url 'simulate_rule' %}"
+            hx-target="#rule-sim-output"
+            hx-swap="outerHTML"
+            hx-trigger="change"
+            class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">Service</label>
+          <select name="service_id" class="w-full px-2.5 py-2 text-xs border border-zinc-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-teal-600">
+            {% for svc in services %}
+            <option value="{{ svc.pk }}">{{ svc.name }} ({{ svc.criticality }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">Business Impact</label>
+          <select name="impact" class="w-full px-2.5 py-2 text-xs border border-zinc-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-teal-600">
+            <option value="Organization" selected>Organization</option>
+            <option value="Department">Department</option>
+            <option value="Single User">Single User</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">Urgency</label>
+          <select name="urgency" class="w-full px-2.5 py-2 text-xs border border-zinc-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-teal-600">
+            <option value="High" selected>High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+        </div>
+      </form>
+
+      <div class="lg:col-span-5">
+        {% include "triage/partials/rule_simulator_result.html" %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Visual Priority Matrix & SLA Targets -->
   <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
-    <!-- Priority Rules Table -->
+    <!-- Priority Rules (Visual Formula Chips) -->
     <section class="xl:col-span-2 rounded-lg border border-zinc-200 bg-white overflow-hidden">
       <div class="px-5 py-3 border-b border-zinc-200 bg-zinc-50/70">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-600">Priority Assignment Rules</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-600">Priority Decision Matrix</h2>
       </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse">
-          <thead>
-            <tr class="border-b border-zinc-200 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              <th scope="col" class="py-2.5 pl-5 pr-3 w-20">Rule</th>
-              <th scope="col" class="py-2.5 px-3 w-28">Priority</th>
-              <th scope="col" class="py-2.5 pl-3 pr-5">Trigger Condition</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-zinc-200/80 text-xs">
-            {% for r in rules %}
-            <tr class="hover:bg-zinc-50/60">
-              <td class="py-3 pl-5 pr-3 font-mono font-bold text-zinc-900">{{ r.id }}</td>
-              <td class="py-3 px-3">
-                {% if r.priority == 'P1' %}
-                  <span class="px-2 py-0.5 font-semibold rounded bg-red-50 text-red-700 border border-red-200">P1 Critical</span>
-                {% elif r.priority == 'P2' %}
-                  <span class="px-2 py-0.5 font-semibold rounded bg-orange-50 text-orange-700 border border-orange-200">P2 High</span>
-                {% elif r.priority == 'P3' %}
-                  <span class="px-2 py-0.5 font-semibold rounded bg-amber-50 text-amber-800 border border-amber-200">P3 Medium</span>
-                {% else %}
-                  <span class="px-2 py-0.5 font-semibold rounded bg-zinc-100 text-zinc-700 border border-zinc-200">P4 Low</span>
-                {% endif %}
-              </td>
-              <td class="py-3 pl-3 pr-5 text-zinc-700 leading-relaxed">{{ r.condition }}</td>
-            </tr>
+      <div class="divide-y divide-zinc-200/80">
+        {% for r in rules %}
+        <div class="px-5 py-3.5 flex flex-wrap items-center gap-3 hover:bg-zinc-50/60">
+          <span class="font-mono text-xs font-bold text-zinc-900 w-7">{{ r.id }}</span>
+          <div class="w-24">
+            {% if r.priority == 'P1' %}
+              <span class="px-2 py-0.5 text-[11px] font-semibold rounded bg-red-50 text-red-700 border border-red-200">P1 Critical</span>
+            {% elif r.priority == 'P2' %}
+              <span class="px-2 py-0.5 text-[11px] font-semibold rounded bg-orange-50 text-orange-700 border border-orange-200">P2 High</span>
+            {% elif r.priority == 'P3' %}
+              <span class="px-2 py-0.5 text-[11px] font-semibold rounded bg-amber-50 text-amber-800 border border-amber-200">P3 Medium</span>
+            {% else %}
+              <span class="px-2 py-0.5 text-[11px] font-semibold rounded bg-zinc-100 text-zinc-700 border border-zinc-200">P4 Low</span>
+            {% endif %}
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-[11px] flex-1">
+            {% for combo in r.chips %}
+              {% if not forloop.first %}
+                <span class="font-mono text-[10px] font-bold text-zinc-400">OR</span>
+              {% endif %}
+              <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-zinc-100 border border-zinc-200 text-zinc-700 font-medium">
+                {% for part in combo %}
+                  {% if not forloop.first %}<span class="text-zinc-400">+</span>{% endif %}
+                  <span>{{ part }}</span>
+                {% endfor %}
+              </span>
             {% endfor %}
-          </tbody>
-        </table>
+          </div>
+        </div>
+        {% endfor %}
       </div>
     </section>
 
     <!-- SLA Targets -->
     <section class="rounded-lg border border-zinc-200 bg-white overflow-hidden">
       <div class="px-5 py-3 border-b border-zinc-200 bg-zinc-50/70">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-600">SLA Targets by Priority</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-600">SLA Targets</h2>
       </div>
       <div class="divide-y divide-zinc-200/80 text-xs">
         {% for priority, sla in sla_targets.items %}
@@ -78,17 +118,17 @@
   <!-- Service Catalog Table -->
   <section class="rounded-lg border border-zinc-200 bg-white overflow-hidden">
     <div class="px-5 py-3 border-b border-zinc-200 bg-zinc-50/70 flex items-center justify-between">
-      <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-600">IT Service Catalog &amp; Owning Teams</h2>
-      <span class="font-mono text-[11px] text-zinc-500">{{ services|length }} registered services</span>
+      <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-600">IT Service Catalog</h2>
+      <span class="font-mono text-[11px] text-zinc-500">{{ services|length }} services</span>
     </div>
     <div class="overflow-x-auto">
       <table class="w-full text-left border-collapse">
         <thead>
           <tr class="border-b border-zinc-200 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-            <th scope="col" class="py-2.5 pl-5 pr-3">Service Name</th>
-            <th scope="col" class="py-2.5 px-3 w-36">Criticality</th>
+            <th scope="col" class="py-2.5 pl-5 pr-3">Service</th>
+            <th scope="col" class="py-2.5 px-3 w-32">Tier</th>
             <th scope="col" class="py-2.5 px-3 w-56">Owning Team</th>
-            <th scope="col" class="py-2.5 pl-3 pr-5">Description</th>
+            <th scope="col" class="py-2.5 pl-3 pr-5">Scope</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-zinc-200/80 text-xs">

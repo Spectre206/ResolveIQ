@@ -101,3 +101,8 @@
     {% endfor %}
   </ol>
 </section>
+
+{% if oob_update %}
+  {% include "triage/partials/priority_badge.html" %}
+  {% include "triage/partials/routing_sla_card.html" %}
+{% endif %}

@@ -10,10 +10,10 @@ from datetime import timedelta
 from django.utils import timezone
 
 SLA_TARGETS = {
-    "P1": {"label": "Critical", "response_mins": 15,   "resolution_hours": 2},
-    "P2": {"label": "High",     "response_mins": 60,   "resolution_hours": 8},
-    "P3": {"label": "Medium",   "response_mins": 240,  "resolution_hours": 24},
-    "P4": {"label": "Low",      "response_mins": 1440, "resolution_hours": 72},
+    "P1": {"label": "Critical", "response_mins": 15,   "resolution_hours": 2,  "response_label": "15 mins",  "resolution_label": "2 hours"},
+    "P2": {"label": "High",     "response_mins": 60,   "resolution_hours": 8,  "response_label": "1 hour",   "resolution_label": "8 hours"},
+    "P3": {"label": "Medium",   "response_mins": 240,  "resolution_hours": 24, "response_label": "4 hours",  "resolution_label": "24 hours"},
+    "P4": {"label": "Low",      "response_mins": 1440, "resolution_hours": 72, "response_label": "24 hours", "resolution_label": "72 hours"},
 }
 
 RULE_DEFINITIONS = [
@@ -21,21 +21,37 @@ RULE_DEFINITIONS = [
         "id": "R1",
         "priority": "P1",
         "condition": "Organization-wide impact on a Critical service, OR Organization-wide impact with High urgency",
+        "chips": [
+            ["Critical Service", "Org Impact"],
+            ["Org Impact", "High Urgency"],
+        ],
     },
     {
         "id": "R2",
         "priority": "P2",
         "condition": "Critical service with High urgency, OR Department-level impact with High urgency, OR Organization-wide impact on non-critical service",
+        "chips": [
+            ["Critical Service", "High Urgency"],
+            ["Dept Impact", "High Urgency"],
+            ["Org Impact", "Any Service"],
+        ],
     },
     {
         "id": "R3",
         "priority": "P3",
         "condition": "Medium urgency or Department-level impact (not matching P1/P2), OR High urgency affecting a single user on a Standard service",
+        "chips": [
+            ["Medium Urgency", "Standard/High"],
+            ["Single User", "High Urgency"],
+        ],
     },
     {
         "id": "R4",
         "priority": "P4",
         "condition": "Single-user impact with Low urgency on a Standard or High service",
+        "chips": [
+            ["Single User", "Low Urgency"],
+        ],
     },
 ]
 

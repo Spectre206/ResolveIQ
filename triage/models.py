@@ -77,7 +77,9 @@ class TicketAnalysis(models.Model):
     followup_questions = models.JSONField(default=list, blank=True)
     needs_clarification = models.BooleanField(default=False)
     ai_summary = models.TextField(blank=True)
-    ai_source = models.CharField(max_length=40, default="gemini-2.5-flash")
+    ai_source = models.CharField(max_length=40, default="gemini-helium")
+    analysis_ms = models.IntegerField(default=0)
+    raw_ai_json = models.JSONField(default=dict, blank=True)
 
     # Routing & SLA Rules output (separate from AI)
     computed_priority = models.CharField(max_length=5, choices=PRIORITY_CHOICES, default="P3")
@@ -90,6 +92,38 @@ class TicketAnalysis(models.Model):
 
     def __str__(self):
         return f"{self.ticket.ticket_code} -> {self.computed_priority} ({self.assigned_team})"
+
+    @property
+    def ai_source_label(self):
+        src = (self.ai_source or "").lower()
+        if src.startswith("gemini"):
+            return "Gemini Live"
+        if "seeded" in src:
+            return "Sample Data"
+        return "Local Fallback"
+
+    @property
+    def is_live_ai(self):
+        return (self.ai_source or "").lower().startswith("gemini")
+
+    @property
+    def sla_countdown(self):
+        if self.ticket.status == "Resolved":
+            return {"text": "Resolved", "tone": "emerald"}
+        if not self.response_sla_due:
+            return {"text": "No SLA", "tone": "zinc"}
+        diff = self.response_sla_due - timezone.now()
+        total_mins = int(diff.total_seconds() // 60)
+        if total_mins < 0:
+            abs_m = abs(total_mins)
+            if abs_m >= 60:
+                return {"text": f"Overdue {abs_m // 60}h {abs_m % 60}m", "tone": "red"}
+            return {"text": f"Overdue {abs_m}m", "tone": "red"}
+        if total_mins < 30:
+            return {"text": f"Due in {max(1, total_mins)}m", "tone": "amber"}
+        if total_mins >= 60:
+            return {"text": f"Due in {total_mins // 60}h {total_mins % 60}m", "tone": "teal"}
+        return {"text": f"Due in {total_mins}m", "tone": "teal"}
 
 
 class RelatedTicket(models.Model):
@@ -118,6 +152,7 @@ class RelatedTicket(models.Model):
 class ActivityEntry(models.Model):
     ACTION_CHOICES = [
         ("AI_ANALYZED", "AI Analysis & Routing Completed"),
+        ("AI_REANALYZED", "Re-Analyzed After Reporter Reply"),
         ("APPROVED", "Agent Approved Recommendation"),
         ("OVERRIDDEN", "Agent Overrode Priority / Team"),
         ("CLARIFICATION_REQUESTED", "Agent Requested Follow-Up Info"),

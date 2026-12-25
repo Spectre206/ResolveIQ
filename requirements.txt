@@ -4,4 +4,4 @@ psycopg[binary]>=3.2,<4.0
 python-dotenv>=1.0,<2.0
 whitenoise>=6.8,<7.0
 gunicorn>=23.0,<24.0
-google-genai>=1.0
+google-genai>=3.8.0

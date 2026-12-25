@@ -2,75 +2,122 @@
 {% block title %}Support Queue | ResolveIQ{% endblock %}
 
 {% block content %}
-<!-- Top Header Bar -->
+<!-- Clean Top Header Bar (no duplicate New Ticket CTA) -->
 <div class="h-14 px-6 lg:px-8 border-b border-zinc-200 flex items-center justify-between gap-4 bg-white sticky top-0 z-20">
   <div class="flex items-center gap-3 min-w-0">
     <h1 class="text-base font-bold text-zinc-900 tracking-tight truncate">Support Queue</h1>
-    {% if active_priority or active_status or active_service %}
-    <span class="text-xs px-2 py-0.5 rounded bg-teal-50 text-teal-700 font-medium border border-teal-200">
-      Filtered
-    </span>
+    {% if active_priority or active_status or active_service or active_q %}
+    <span class="text-xs px-2 py-0.5 rounded bg-teal-50 text-teal-700 font-medium border border-teal-200">Filtered</span>
     <a href="{% url 'dashboard' %}" class="text-xs text-zinc-500 hover:text-zinc-900 underline">Reset</a>
     {% endif %}
   </div>
-  <div class="flex items-center gap-2.5">
-    <button type="button" onclick="openTicketDrawer()"
-            class="px-3.5 py-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer">
-      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
-      <span>New Ticket</span>
-    </button>
+
+  <!-- Compact 4-step visual architecture indicator -->
+  <div class="hidden xl:flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
+    <span class="px-2 py-0.5 rounded bg-zinc-100 text-zinc-700">1. Ticket</span>
+    <span class="text-zinc-300">&rarr;</span>
+    <span class="px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200/80">2. Gemini AI</span>
+    <span class="text-zinc-300">&rarr;</span>
+    <span class="px-2 py-0.5 rounded bg-zinc-100 text-zinc-700">3. SLA Rules</span>
+    <span class="text-zinc-300">&rarr;</span>
+    <span class="px-2 py-0.5 rounded bg-zinc-100 text-zinc-700">4. Outage Match</span>
   </div>
 </div>
 
-<!-- Compact KPI Metric Strip -->
-<div class="grid grid-cols-2 lg:grid-cols-4 border-b border-zinc-200 bg-zinc-50/50 divide-y lg:divide-y-0 lg:divide-x divide-zinc-200">
-  <div class="px-6 lg:px-8 py-4">
-    <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Open Tickets</div>
-    <div class="mt-1 flex items-baseline gap-2">
-      <span class="text-2xl font-bold font-mono text-zinc-900">{{ kpis.open_count }}</span>
-      <span class="text-xs text-zinc-500">active requests</span>
+<!-- Visual KPI Cards (Clickable) -->
+<div class="px-6 lg:px-8 pt-5 pb-4 grid grid-cols-2 lg:grid-cols-4 gap-3.5 bg-zinc-50/50 border-b border-zinc-200">
+  <a href="{% url 'dashboard' %}"
+     class="group rounded-lg border border-zinc-200 bg-white px-4 py-3.5 hover:border-zinc-400 transition flex items-center justify-between gap-3">
+    <div>
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Open Queue</div>
+      <div class="mt-1 text-2xl font-bold font-mono text-zinc-900 leading-none">{{ kpis.open_count }}</div>
     </div>
-  </div>
-  <div class="px-6 lg:px-8 py-4">
-    <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">P1 Critical</div>
-    <div class="mt-1 flex items-baseline gap-2">
-      <span class="text-2xl font-bold font-mono text-red-600">{{ kpis.p1_count }}</span>
-      <span class="text-xs text-zinc-500">15m response SLA</span>
+    <div class="w-9 h-9 rounded-lg bg-zinc-100 text-zinc-600 flex items-center justify-center shrink-0">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12"/></svg>
     </div>
-  </div>
-  <div class="px-6 lg:px-8 py-4">
-    <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Grouped Outages</div>
-    <div class="mt-1 flex items-baseline justify-between gap-2">
-      <div class="flex items-baseline gap-2">
-        <span class="text-2xl font-bold font-mono text-teal-700">{{ kpis.cluster_count }}</span>
-        <span class="text-xs text-zinc-500">linked cluster{{ kpis.cluster_count|pluralize }}</span>
+  </a>
+
+  <a href="{% url 'dashboard' %}?priority=P1"
+     class="group rounded-lg border border-zinc-200 border-l-4 border-l-red-500 bg-white px-4 py-3.5 hover:border-red-300 transition flex items-center justify-between gap-3">
+    <div>
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">P1 Critical</div>
+      <div class="mt-1 flex items-baseline gap-2">
+        <span class="text-2xl font-bold font-mono text-red-600 leading-none">{{ kpis.p1_count }}</span>
+        <span class="text-[11px] text-zinc-400">15m SLA</span>
       </div>
-      <a href="{% url 'grouped_outages' %}" class="text-xs font-semibold text-teal-700 hover:text-teal-900">View &rarr;</a>
     </div>
-  </div>
-  <div class="px-6 lg:px-8 py-4">
-    <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Awaiting Agent Review</div>
-    <div class="mt-1 flex items-baseline gap-2">
-      <span class="text-2xl font-bold font-mono text-amber-600">{{ kpis.pending_review }}</span>
-      <span class="text-xs text-zinc-500">needs action</span>
+    <div class="w-9 h-9 rounded-lg bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
     </div>
-  </div>
+  </a>
+
+  <a href="{% url 'grouped_outages' %}"
+     class="group rounded-lg border border-zinc-200 border-l-4 border-l-teal-600 bg-white px-4 py-3.5 hover:border-teal-300 transition flex items-center justify-between gap-3">
+    <div>
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Outage Clusters</div>
+      <div class="mt-1 flex items-baseline gap-2">
+        <span class="text-2xl font-bold font-mono text-teal-700 leading-none">{{ kpis.cluster_count }}</span>
+        <span class="text-[11px] text-teal-700 font-medium group-hover:underline">View &rarr;</span>
+      </div>
+    </div>
+    <div class="w-9 h-9 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244"/></svg>
+    </div>
+  </a>
+
+  <a href="{% url 'dashboard' %}?status=Needs+Clarification"
+     class="group rounded-lg border border-zinc-200 border-l-4 border-l-amber-500 bg-white px-4 py-3.5 hover:border-amber-300 transition flex items-center justify-between gap-3">
+    <div>
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Needs Action</div>
+      <div class="mt-1 flex items-baseline gap-2">
+        <span class="text-2xl font-bold font-mono text-amber-600 leading-none">{{ kpis.awaiting_action }}</span>
+        <span class="text-[11px] text-zinc-400">review / info</span>
+      </div>
+    </div>
+    <div class="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    </div>
+  </a>
 </div>
 
-<!-- Quick Demo Scenarios Strip -->
-<div class="px-6 lg:px-8 py-3 border-b border-zinc-200 bg-white flex flex-wrap items-center justify-between gap-3">
-  <div class="flex flex-wrap items-center gap-2">
-    <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mr-1">Test a Scenario:</span>
+<!-- 1-Click Interactive Demo Launcher (Auto-Submit) -->
+<section class="px-6 lg:px-8 py-4 border-b border-zinc-200 bg-white">
+  <div class="flex items-center justify-between gap-2 mb-2.5">
+    <div class="flex items-center gap-2">
+      <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-500">1-Click Live AI Demo</span>
+      <span class="text-[11px] text-zinc-400 hidden sm:inline">Click any card to run Gemini + Rules + Matching live</span>
+    </div>
+  </div>
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
     {% for s in demo_scenarios %}
-    <button type="button"
-            onclick="loadScenarioAndOpen('{{ s.title|escapejs }}', '{{ s.description|escapejs }}', '{{ s.reporter|escapejs }}')"
-            class="px-2.5 py-1 rounded-md border border-zinc-200 bg-zinc-50 hover:bg-teal-50 hover:border-teal-500 hover:text-teal-900 text-xs font-medium text-zinc-700 transition inline-flex items-center gap-1.5 cursor-pointer">
-      <span>{{ s.label }}</span>
-      <span class="text-[10px] font-mono text-zinc-500 bg-white border border-zinc-200 px-1.5 py-0.2 rounded">{{ s.badge }}</span>
-    </button>
+    <form method="post" action="{% url 'run_demo_scenario' s.key %}"
+          onsubmit="showAiLoading('Running demo: {{ s.short_title|escapejs }}...')">
+      {% csrf_token %}
+      <button type="submit"
+              class="w-full text-left px-3.5 py-2.5 rounded-lg border border-zinc-200 hover:shadow-xs transition flex items-center justify-between gap-3 cursor-pointer
+                     {% if s.accent == 'amber' %}hover:border-amber-400 hover:bg-amber-50/40{% elif s.accent == 'red' %}hover:border-red-400 hover:bg-red-50/40{% else %}hover:border-teal-500 hover:bg-teal-50/40{% endif %}">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-8 h-8 rounded-md flex items-center justify-center shrink-0
+                      {% if s.accent == 'amber' %}bg-amber-100 text-amber-700{% elif s.accent == 'red' %}bg-red-100 text-red-700{% else %}bg-teal-100 text-teal-700{% endif %}">
+            {% if s.accent == 'amber' %}
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z"/></svg>
+            {% elif s.accent == 'red' %}
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
+            {% else %}
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244"/></svg>
+            {% endif %}
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-zinc-900 truncate">{{ s.short_title }}</div>
+            <div class="text-[11px] text-zinc-500 truncate">{{ s.subtitle }}</div>
+          </div>
+        </div>
+        <span class="text-[11px] font-semibold px-2 py-1 rounded-md bg-zinc-900 text-white shrink-0">Run &rarr;</span>
+      </button>
+    </form>
     {% endfor %}
   </div>
-</div>
+</section>
 
 <!-- Live HTMX Filter Toolbar -->
 <form id="queue-filters"
@@ -81,7 +128,7 @@
       class="px-6 lg:px-8 py-3 border-b border-zinc-200 bg-zinc-50/40 flex flex-wrap items-center gap-2.5">
   <div class="relative flex-1 min-w-[220px] max-w-md">
     <svg class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
-    <input id="search-input" name="q" type="text" value="{{ active_q }}" placeholder="Search by ID, subject, description, or reporter..."
+    <input id="search-input" name="q" type="text" value="{{ active_q }}" placeholder="Search tickets..."
            class="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-zinc-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600">
   </div>
 
@@ -115,19 +162,17 @@
   <span id="filter-spinner" class="htmx-indicator text-xs text-zinc-400 font-mono">Updating...</span>
 </form>
 
-<!-- Full-Width Enterprise Helpdesk Data Table -->
+<!-- Cleaner 6-Column Helpdesk Data Table -->
 <div class="w-full overflow-x-auto">
   <table class="w-full text-left border-collapse">
     <thead>
       <tr class="border-b border-zinc-200 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-        <th scope="col" class="py-2.5 pl-6 lg:pl-8 pr-3 w-28">Ticket ID</th>
-        <th scope="col" class="py-2.5 px-3 w-28">Priority</th>
-        <th scope="col" class="py-2.5 px-3">Subject &amp; Reporter</th>
-        <th scope="col" class="py-2.5 px-3 w-48">Service</th>
-        <th scope="col" class="py-2.5 px-3 w-48">Assigned Team</th>
+        <th scope="col" class="py-2.5 pl-6 lg:pl-8 pr-3 w-32">Ticket / Priority</th>
+        <th scope="col" class="py-2.5 px-3">Incident</th>
+        <th scope="col" class="py-2.5 px-3 w-52">Service &amp; Team</th>
         <th scope="col" class="py-2.5 px-3 w-40">Status</th>
-        <th scope="col" class="py-2.5 px-3 w-24 text-right">AI Conf.</th>
-        <th scope="col" class="py-2.5 pl-3 pr-6 lg:pr-8 w-36 text-right">Opened</th>
+        <th scope="col" class="py-2.5 px-3 w-32">AI Confidence</th>
+        <th scope="col" class="py-2.5 pl-3 pr-6 lg:pr-8 w-32 text-right">Opened</th>
       </tr>
     </thead>
     <tbody id="ticket-table-body" class="divide-y divide-zinc-200/80 text-sm bg-white">

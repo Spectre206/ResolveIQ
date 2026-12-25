@@ -1,41 +1,60 @@
 from collections import defaultdict
+from datetime import timedelta
+import json
 from django.conf import settings
-from django.db.models import Q
+from django.core.management import call_command
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from triage.models import ActivityEntry, RelatedTicket, ServiceCatalog, Ticket
-from triage.services.routing_rules import RULE_DEFINITIONS, SLA_TARGETS
-from triage.services.triage_pipeline import process_new_ticket
+from triage.services.routing_rules import RULE_DEFINITIONS, SLA_TARGETS, evaluate_routing_and_sla
+from triage.services.triage_pipeline import process_new_ticket, reanalyze_ticket_with_clarification
 
 DEMO_SCENARIOS = [
     {
         "key": "vague",
-        "label": "1. Vague Ticket (Missing Info)",
-        "badge": "Follow-Up Check",
+        "short_title": "Vague Ticket",
+        "subtitle": "Low confidence -> Follow-up Qs",
+        "label": "1. Vague Ticket",
+        "badge": "Clarification",
+        "accent": "amber",
         "title": "App is acting weird and super slow today",
         "description": "Hi IT, things have been really sluggish since this morning and it is hard to get work done. Please fix this as soon as possible.",
         "reporter": "Tariq Mahmood (Sales)",
     },
     {
         "key": "outage",
-        "label": "2. Correlated Payment Outage",
-        "badge": "Duplicate & Past Fix",
+        "short_title": "Payment 504 Outage",
+        "subtitle": "Groups duplicates + past fix",
+        "label": "2. Payment 504 Outage",
+        "badge": "Outage + Fix",
+        "accent": "teal",
         "title": "Checkout page returning 504 timeout on card payment",
         "description": "Multiple online customers report HTTP 504 Gateway Timeout when submitting card payments on the checkout page. Payment Gateway API requests are timing out across the store.",
         "reporter": "Nadia Gul (Customer Support)",
     },
     {
         "key": "critical",
-        "label": "3. Critical SSO Outage (P1)",
+        "short_title": "SSO Down (400 Users)",
+        "subtitle": "P1 Critical · 15m SLA",
+        "label": "3. SSO Down (400 Users)",
         "badge": "P1 Escalation",
+        "accent": "red",
         "title": "SSO login completely down for all 400 employees",
         "description": "All employees across the organization are getting Invalid SAML Signature errors when signing into SSO / Identity Provider. Nobody can access email or internal ERP.",
         "reporter": "Faisal Rehman (IT Operations)",
     },
 ]
+
+DEMO_SCENARIOS_BY_KEY = {s["key"]: s for s in DEMO_SCENARIOS}
+
+SAMPLE_CLARIFICATION_REPLY = (
+    "It is the Payment Gateway checkout portal. Since 10:15 AM, multiple customers in our "
+    "online store are seeing HTTP 504 Gateway Timeout errors when submitting card payments."
+)
 
 
 def _count_outage_clusters():
@@ -100,7 +119,13 @@ def _filtered_tickets(request):
     qs = (
         Ticket.objects.filter(is_historical=False)
         .select_related("analysis__affected_service")
-        .prefetch_related("related_links")
+        .annotate(
+            open_link_count=Count(
+                "related_links",
+                filter=Q(related_links__relation_type="related_open"),
+                distinct=True,
+            )
+        )
     )
     priority = request.GET.get("priority", "").strip()
     status = request.GET.get("status", "").strip()
@@ -132,7 +157,8 @@ def _sidebar_context(clusters=None):
         "open_count": open_qs.count(),
         "p1_count": open_qs.filter(analysis__computed_priority="P1").count(),
         "needs_info_count": open_qs.filter(status="Needs Clarification").count(),
-        "pending_review": open_qs.filter(status__in=["Pending Review", "Needs Clarification"]).count(),
+        "pending_review": open_qs.filter(status="Pending Review").count(),
+        "awaiting_action": open_qs.filter(status__in=["Pending Review", "Needs Clarification"]).count(),
         "cluster_count": len(clusters),
         "ai_live": bool(getattr(settings, "GEMINI_API_KEY", "")),
         "ai_model": getattr(settings, "GEMINI_MODEL", "gemini-helium"),
@@ -182,6 +208,36 @@ def submit_ticket(request):
     return redirect("ticket_workspace", pk=ticket.pk)
 
 
+@require_POST
+def run_demo_scenario(request, key):
+    scenario = DEMO_SCENARIOS_BY_KEY.get(key)
+    if not scenario:
+        return redirect("dashboard")
+    ticket = process_new_ticket(
+        title=scenario["title"],
+        description=scenario["description"],
+        reporter=scenario["reporter"],
+    )
+    return redirect("ticket_workspace", pk=ticket.pk)
+
+
+@require_POST
+def clarify_ticket(request, pk):
+    ticket = get_object_or_404(Ticket.objects.select_related("analysis"), pk=pk)
+    reply = request.POST.get("reply", "").strip() or SAMPLE_CLARIFICATION_REPLY
+    reanalyze_ticket_with_clarification(ticket, reply)
+    return redirect("ticket_workspace", pk=ticket.pk)
+
+
+@require_POST
+def reset_demo_data(request):
+    RelatedTicket.objects.all().delete()
+    ActivityEntry.objects.all().delete()
+    Ticket.objects.all().delete()
+    call_command("seed_data")
+    return redirect("dashboard")
+
+
 def ticket_workspace(request, pk):
     ticket = get_object_or_404(
         Ticket.objects.select_related("analysis__affected_service"), pk=pk
@@ -196,12 +252,28 @@ def ticket_workspace(request, pk):
     )
     activities = ticket.activities.all()
     teams = sorted(set(ServiceCatalog.objects.values_list("owning_team", flat=True)) | {"Service Desk L1"})
+    analysis = getattr(ticket, "analysis", None)
+    raw_json_pretty = ""
+    if analysis:
+        payload = analysis.raw_ai_json or {
+            "category": analysis.category,
+            "affected_service": analysis.affected_service.name if analysis.affected_service else "Unidentified",
+            "urgency": analysis.ai_urgency,
+            "impact": analysis.ai_impact,
+            "confidence_score": analysis.confidence_score,
+            "evidence_quotes": analysis.evidence_quotes,
+            "missing_info": analysis.missing_info,
+            "followup_questions": analysis.followup_questions,
+        }
+        raw_json_pretty = json.dumps(payload, indent=2)
     return render(
         request,
         "triage/ticket_workspace.html",
         {
             "ticket": ticket,
-            "analysis": getattr(ticket, "analysis", None),
+            "analysis": analysis,
+            "raw_json_pretty": raw_json_pretty,
+            "sample_clarification_reply": SAMPLE_CLARIFICATION_REPLY,
             "related_open": related_open,
             "past_fixes": past_fixes,
             "activities": activities,
@@ -238,9 +310,23 @@ def review_ticket(request, pk):
     elif decision == "override":
         new_priority = request.POST.get("priority", analysis.computed_priority).strip()
         new_team = request.POST.get("assigned_team", analysis.assigned_team).strip()
+        if new_priority not in SLA_TARGETS:
+            new_priority = analysis.computed_priority
+        sla = SLA_TARGETS[new_priority]
+        base_time = ticket.created_at or timezone.now()
         analysis.computed_priority = new_priority
         analysis.assigned_team = new_team
-        analysis.save(update_fields=["computed_priority", "assigned_team", "analyzed_at"])
+        analysis.response_sla_due = base_time + timedelta(minutes=sla["response_mins"])
+        analysis.resolution_sla_due = base_time + timedelta(hours=sla["resolution_hours"])
+        analysis.save(
+            update_fields=[
+                "computed_priority",
+                "assigned_team",
+                "response_sla_due",
+                "resolution_sla_due",
+                "analyzed_at",
+            ]
+        )
         ticket.status = "Overridden"
         ticket.save(update_fields=["status", "updated_at"])
         ActivityEntry.objects.create(
@@ -287,6 +373,7 @@ def review_ticket(request, pk):
                 "activities": ticket.activities.all(),
                 "teams": teams,
                 "priorities": ["P1", "P2", "P3", "P4"],
+                "oob_update": True,
             },
         )
     return redirect("ticket_workspace", pk=ticket.pk)
@@ -305,15 +392,82 @@ def grouped_outages(request):
     )
 
 
+@require_POST
+def bulk_outage_action(request):
+    action = request.POST.get("action", "").strip()
+    raw_ids = request.POST.getlist("ticket_ids")
+    note = request.POST.get("note", "").strip()
+    tickets = Ticket.objects.filter(pk__in=raw_ids, is_historical=False).select_related("analysis")
+    for t in tickets:
+        prev = {"status": t.status}
+        if action == "approve":
+            t.status = "Approved"
+            t.save(update_fields=["status", "updated_at"])
+            ActivityEntry.objects.create(
+                ticket=t,
+                actor="Incident Commander",
+                action="APPROVED",
+                previous_values=prev,
+                new_values={"status": "Approved"},
+                reason=note or "Bulk-approved as part of correlated outage cluster.",
+            )
+        elif action == "resolve":
+            t.status = "Resolved"
+            t.resolution_summary = note or "Resolved together as part of correlated outage cluster."
+            t.save(update_fields=["status", "resolution_summary", "updated_at"])
+            ActivityEntry.objects.create(
+                ticket=t,
+                actor="Incident Commander",
+                action="RESOLVED",
+                previous_values=prev,
+                new_values={"status": "Resolved"},
+                reason=t.resolution_summary,
+            )
+    return redirect("grouped_outages")
+
+
 def routing_rules_view(request):
+    services = list(ServiceCatalog.objects.all())
+    default_svc = services[0] if services else None
+    sim_result = evaluate_routing_and_sla(
+        service_name=default_svc.name if default_svc else "Payment Gateway",
+        service_criticality=default_svc.criticality if default_svc else "Critical",
+        owning_team=default_svc.owning_team if default_svc else "Payments Engineering",
+        impact="Organization",
+        urgency="High",
+    )
     return render(
         request,
         "triage/rules.html",
         {
-            "services": ServiceCatalog.objects.all(),
+            "services": services,
             "rules": RULE_DEFINITIONS,
             "sla_targets": SLA_TARGETS,
+            "sim_result": sim_result,
+            "sim_sla": SLA_TARGETS[sim_result["priority"]],
             "active_nav": "rules",
             "sidebar": _sidebar_context(),
+        },
+    )
+
+
+def simulate_rule(request):
+    svc_id = request.GET.get("service_id", "").strip()
+    impact = request.GET.get("impact", "Organization").strip()
+    urgency = request.GET.get("urgency", "High").strip()
+    svc = ServiceCatalog.objects.filter(pk=svc_id).first() if svc_id.isdigit() else ServiceCatalog.objects.first()
+    res = evaluate_routing_and_sla(
+        service_name=svc.name if svc else "Unidentified",
+        service_criticality=svc.criticality if svc else "Standard",
+        owning_team=svc.owning_team if svc else "Service Desk L1",
+        impact=impact,
+        urgency=urgency,
+    )
+    return render(
+        request,
+        "triage/partials/rule_simulator_result.html",
+        {
+            "sim_result": res,
+            "sim_sla": SLA_TARGETS[res["priority"]],
         },
     )

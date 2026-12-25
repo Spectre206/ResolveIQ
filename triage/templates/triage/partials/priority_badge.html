@@ -1,0 +1,21 @@
+<span id="ticket-priority-badge"{% if oob_update %} hx-swap-oob="outerHTML"{% endif %}>
+  {% if analysis %}
+    {% if analysis.computed_priority == 'P1' %}
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded bg-red-50 text-red-700 border border-red-200">
+        <span class="w-1.5 h-1.5 rounded-full bg-red-600"></span>P1 Critical
+      </span>
+    {% elif analysis.computed_priority == 'P2' %}
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded bg-orange-50 text-orange-700 border border-orange-200">
+        <span class="w-1.5 h-1.5 rounded-full bg-orange-500"></span>P2 High
+      </span>
+    {% elif analysis.computed_priority == 'P3' %}
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded bg-amber-50 text-amber-800 border border-amber-200">
+        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>P3 Medium
+      </span>
+    {% else %}
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded bg-zinc-100 text-zinc-700 border border-zinc-200">
+        <span class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>P4 Low
+      </span>
+    {% endif %}
+  {% endif %}
+</span>
